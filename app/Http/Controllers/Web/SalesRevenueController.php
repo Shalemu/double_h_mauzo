@@ -24,15 +24,54 @@ class SalesRevenueController extends Controller
     public function sales(Request $request)
     {
         [$shopId, $from, $to] = $this->filters($request);
+        return $this->salesPage($shopId, $from, $to);
+    }
 
+    public function periodReport(Request $request, string $period)
+    {
+        $now = now();
+        [$from, $to, $title] = match ($period) {
+            'today' => [$now->copy()->startOfDay(), $now->copy()->endOfDay(), 'Today Sales Report'],
+            'last-month' => [$now->copy()->subMonthNoOverflow()->startOfMonth(), $now->copy()->startOfMonth()->subSecond(), 'Last Month Sales Report'],
+            'this-month' => [$now->copy()->startOfMonth(), $now->copy()->endOfMonth(), 'This Month Sales Report'],
+            'this-year' => [$now->copy()->startOfYear(), $now->copy()->endOfYear(), 'This Year Sales Report'],
+            default => abort(404),
+        };
+        $shopId = $request->query('shop', session('active_shop_id')) ?: null;
+
+        return $this->salesPage($shopId, $from, $to, $title);
+    }
+
+    private function salesPage($shopId, Carbon $from, Carbon $to, ?string $reportTitle = null)
+    {
         $query = $this->salesQuery($shopId, $from, $to);
 
         $totals = (clone $query)->selectRaw('count(*) as count, coalesce(sum(total), 0) as total, coalesce(sum(remaining_amount), 0) as credit')
             ->toBase()->first();
+
+        $periodSales = function (Carbon $start, Carbon $end) use ($shopId) {
+            return (float) Sale::query()
+                ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+                ->whereBetween('created_at', [$start, $end])
+                ->sum('total');
+        };
+        $now = now();
+        $salesPeriodLinks = [
+            'Today' => [$now->copy()->startOfDay(), $now->copy()->endOfDay()],
+            'Last month' => [$now->copy()->subMonthNoOverflow()->startOfMonth(), $now->copy()->startOfMonth()->subSecond()],
+            'This month' => [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()],
+            'This year' => [$now->copy()->startOfYear(), $now->copy()->endOfYear()],
+        ];
+        $salesPeriods = [
+            'Today' => ['total' => $periodSales(...$salesPeriodLinks['Today']), 'range' => $salesPeriodLinks['Today']],
+            'Last month' => ['total' => $periodSales(...$salesPeriodLinks['Last month']), 'range' => $salesPeriodLinks['Last month']],
+            'This month' => ['total' => $periodSales(...$salesPeriodLinks['This month']), 'range' => $salesPeriodLinks['This month']],
+            'This year' => ['total' => $periodSales(...$salesPeriodLinks['This year']), 'range' => $salesPeriodLinks['This year']],
+        ];
         $sales = $query->with('shop', 'customer', 'staff', 'admin')->withCount('items')
             ->latest()->paginate(10)->withQueryString();
 
-        return view('pages.sales_revenue.sales', $this->shared($shopId, $from, $to) + compact('sales', 'totals'));
+        return view('pages.sales_revenue.sales', $this->shared($shopId, $from, $to) + compact('sales', 'totals', 'salesPeriods', 'reportTitle'));
     }
 
     /**
