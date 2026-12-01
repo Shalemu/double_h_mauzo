@@ -42,7 +42,22 @@ class SalesRevenueController extends Controller
         return $this->salesPage($shopId, $from, $to, $title);
     }
 
-    private function salesPage($shopId, Carbon $from, Carbon $to, ?string $reportTitle = null)
+    public function dateReport(Request $request, string $date)
+    {
+        try {
+            $day = Carbon::createFromFormat('!Y-m-d', $date);
+            if (!$day || $day->format('Y-m-d') !== $date) {
+                abort(404);
+            }
+        } catch (\Exception $e) {
+            abort(404);
+        }
+
+        $shopId = $request->query('shop', session('active_shop_id')) ?: null;
+        return $this->salesPage($shopId, $day->copy()->startOfDay(), $day->copy()->endOfDay(), $day->format('d M Y') . ' Sales Report', true);
+    }
+
+    private function salesPage($shopId, Carbon $from, Carbon $to, ?string $reportTitle = null, bool $singleDayReport = false)
     {
         $query = $this->salesQuery($shopId, $from, $to);
 
@@ -70,8 +85,20 @@ class SalesRevenueController extends Controller
         ];
         $sales = $query->with('shop', 'customer', 'staff', 'admin')->withCount('items')
             ->latest()->paginate(10)->withQueryString();
+        $dailySales = null;
+        $dateSearch = request()->query('date_search');
+        if (!$reportTitle) {
+            $dailySales = Sale::query()
+                ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+                ->when($dateSearch, fn ($q) => $q->whereDate('created_at', $dateSearch))
+                ->selectRaw('DATE(created_at) as sale_date, count(*) as count, coalesce(sum(total), 0) as total, coalesce(sum(remaining_amount), 0) as credit')
+                ->groupBy('sale_date')
+                ->orderByDesc('sale_date')
+                ->paginate(15, ['*'], 'dates_page')
+                ->withQueryString();
+        }
 
-        return view('pages.sales_revenue.sales', $this->shared($shopId, $from, $to) + compact('sales', 'totals', 'salesPeriods', 'reportTitle'));
+        return view('pages.sales_revenue.sales', $this->shared($shopId, $from, $to) + compact('sales', 'totals', 'salesPeriods', 'reportTitle', 'dailySales', 'dateSearch', 'singleDayReport'));
     }
 
     /**

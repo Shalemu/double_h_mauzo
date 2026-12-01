@@ -8,7 +8,7 @@
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
             <div>
                 <h4 class="mb-1">{{ $reportTitle }}</h4>
-                <div class="text-muted small">{{ $from->format('d M Y') }} – {{ $to->format('d M Y') }}</div>
+                <div class="text-muted small">{{ $singleDayReport ? $from->format('d M Y') : $from->format('d M Y') . ' to ' . $to->format('d M Y') }}</div>
             </div>
             <a href="{{ route('admin.sales.index', array_filter(['shop' => $shopId], fn ($value) => $value !== null && $value !== '')) }}" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-left me-1"></i> All sales
@@ -74,9 +74,72 @@
     </div>
     @endif
 
+    @if(!$reportTitle && $dailySales)
+        <div class="card border rounded-3 shadow-sm mb-3">
+            <div class="card-header sales-dates-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="sales-dates-title-icon"><i class="bi bi-calendar2-week" aria-hidden="true"></i></span>
+                    <div>
+                        <h5 class="mb-1 fw-bold">Sales by date</h5>
+                        <div class="small text-muted">Browse daily totals and open a date to view its report</div>
+                    </div>
+                </div>
+                <form method="GET" action="{{ route('admin.sales.index') }}" class="sales-date-search-panel d-flex align-items-end gap-2" data-auto-submit-date-search>
+                    @if($shopId)<input type="hidden" name="shop" value="{{ $shopId }}">@endif
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="sales-date-search" class="form-label small fw-semibold mb-0 text-nowrap">Find a date</label>
+                        <input id="sales-date-search" type="date" name="date_search" value="{{ $dateSearch }}" class="form-control form-control-sm">
+                    </div>
+                    @if($dateSearch)
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.sales.index', array_filter(['shop' => $shopId], fn ($value) => $value !== null && $value !== '')) }}">Clear</a>
+                    @endif
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center mb-0">
+                    <thead class="table-light">
+                        <tr><th>Date</th><th>Sales</th><th>Total sold (Tsh)</th><th>Unpaid / credit (Tsh)</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @forelse($dailySales as $day)
+                            <tr>
+                                <td class="fw-semibold">
+                                    <a class="text-decoration-none" href="{{ route('admin.sales.date-report', array_filter(['date' => $day->sale_date, 'shop' => $shopId], fn ($value) => $value !== null && $value !== '')) }}">
+                                        {{ \Carbon\Carbon::parse($day->sale_date)->format('d M Y') }}
+                                    </a>
+                                </td>
+                                <td>{{ number_format($day->count) }}</td>
+                                <td>{{ number_format($day->total, 2) }}</td>
+                                <td class="{{ $day->credit > 0 ? 'text-danger' : '' }}">{{ number_format($day->credit, 2) }}</td>
+                                <td>
+                                    <a class="btn btn-sm btn-outline-primary" href="{{ route('admin.sales.date-report', array_filter(['date' => $day->sale_date, 'shop' => $shopId], fn ($value) => $value !== null && $value !== '')) }}" aria-label="View sales report for {{ $day->sale_date }}" title="View sales for this date">
+                                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="text-muted py-4">No sales found for that date.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-body py-2">{{ $dailySales->links('pagination::bootstrap-4') }}</div>
+        </div>
+    @endif
+    @if(!$reportTitle)
+        <script>
+            document.addEventListener('change', function (event) {
+                const field = event.target;
+                const form = field.closest('form[data-auto-submit-date-search]');
+                if (form && field.name === 'date_search') form.requestSubmit ? form.requestSubmit() : form.submit();
+            });
+        </script>
+    @endif
+
+    @if($reportTitle)
     <div class="card shadow-sm">
         <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h5 class="mb-0"><i class="bi bi-receipt me-2"></i>{{ $reportTitle ?: 'Sales' }}</h5>
+            <h5 class="mb-0"><i class="bi bi-receipt me-2"></i>{{ $reportTitle ? 'Sales details' : 'Sales' }}</h5>
             @php $exportParams = ['shop' => $shopId ?? '', 'from' => $from->toDateString(), 'to' => $to->toDateString()]; @endphp
             <div class="d-flex gap-2">
                 <a href="{{ route('admin.sales.export.excel', $exportParams) }}" class="btn btn-sm btn-success">
@@ -88,7 +151,7 @@
             </div>
         </div>
         <div class="card-body">
-            @include('pages.sales_revenue._filters')
+            @include('pages.sales_revenue._filters', ['autoApply' => true, 'singleDayReport' => $singleDayReport])
 
             <div class="table-responsive">
                 <table class="table table-bordered align-middle text-center mb-0">
@@ -134,11 +197,74 @@
             <div class="mt-3">{{ $sales->links('pagination::bootstrap-4') }}</div>
         </div>
     </div>
+    @endif
 </div>
 @endsection
 
 @push('styles')
 <style>
+    .sales-report-filter--single-day {
+        margin-bottom: 1rem !important;
+        padding: .9rem 1rem;
+        border: 1px solid #e3e9f0;
+        border-radius: .85rem;
+        background: linear-gradient(115deg, #f8fbff, #fff 72%);
+    }
+    .sales-report-filter--single-day .form-label {
+        color: #586779;
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .035em;
+        text-transform: uppercase;
+    }
+    .sales-report-filter--single-day .form-select {
+        min-height: 38px;
+        border-color: #dce4ed;
+        border-radius: .6rem;
+        background-color: #fff;
+    }
+    .sales-report-date-value {
+        display: flex;
+        min-height: 38px;
+        align-items: center;
+        padding: .375rem .75rem;
+        border: 1px solid #dce4ed;
+        border-radius: .6rem;
+        background: #fff;
+        color: #243447;
+        font-size: .875rem;
+        font-weight: 600;
+    }
+    .sales-report-date-value i {
+        color: #2766b1;
+    }
+    .sales-dates-header {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #e9edf2;
+        background: linear-gradient(115deg, #f8fbff, #fff 70%);
+    }
+    .sales-dates-title-icon {
+        display: grid;
+        width: 44px;
+        height: 44px;
+        flex: 0 0 44px;
+        place-items: center;
+        border: 1px solid #dce8f7;
+        border-radius: 13px;
+        background: #edf5ff;
+        color: #2766b1;
+        font-size: 1.15rem;
+    }
+    .sales-date-search-panel {
+        padding: .65rem .75rem;
+        border: 1px solid #e3e9f0;
+        border-radius: .75rem;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(33, 37, 41, .04);
+    }
+    .sales-date-search-panel .form-label {
+        color: #495057;
+    }
     .sales-period-card {
         transition: box-shadow .15s ease, transform .15s ease;
         min-height: 108px;
