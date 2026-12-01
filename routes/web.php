@@ -506,6 +506,7 @@ Route::prefix('purchases')->name('purchases.')->group(function () {
         Route::get('/sales', [SalesRevenueController::class, 'sales'])->name('admin.sales.index');
         Route::get('/sales/export/excel', [SalesRevenueController::class, 'exportSalesExcel'])->name('admin.sales.export.excel');
         Route::get('/sales/export/pdf', [SalesRevenueController::class, 'exportSalesPdf'])->name('admin.sales.export.pdf');
+        Route::get('/sales/date/{date}', [SalesRevenueController::class, 'dateReport'])->name('admin.sales.date-report');
         Route::get('/sales/period/{period}', [SalesRevenueController::class, 'periodReport'])->name('admin.sales.period-report');
         Route::get('/sales/{sale}', [SalesRevenueController::class, 'show'])->name('admin.sales.show');
         Route::get('/sale-items', [SalesRevenueController::class, 'items'])->name('admin.sales.items');
