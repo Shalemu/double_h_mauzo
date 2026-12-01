@@ -523,6 +523,7 @@ Route::prefix('purchases')->name('purchases.')->group(function () {
 
         // Returns (recording still posts to sales-returns.store / purchase-returns.store)
         Route::get('/sales-returns', [ReturnsController::class, 'sales'])->name('returns.sales');
+        Route::get('/sales-returns/date/{date}', [ReturnsController::class, 'dateReport'])->name('returns.sales.date-report');
         Route::get('/sales-returns/sale/{sale}', [ReturnsController::class, 'createSaleReturn'])->name('returns.sales.create');
         Route::post('/sales-returns/sale/{sale}', [ReturnsController::class, 'storeSaleReturn'])->name('returns.sales.store');
         Route::get('/purchase-returns', [ReturnsController::class, 'purchases'])->name('returns.purchases');

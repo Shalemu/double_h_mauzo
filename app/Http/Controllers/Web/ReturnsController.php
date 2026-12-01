@@ -37,6 +37,22 @@ class ReturnsController extends Controller
         [$shopId, $from, $to] = $this->filters($request);
         $tab = $request->query('tab') === 'history' ? 'history' : 'sales';
         $search = trim((string) $request->query('q'));
+        $dateSearch = $request->query('date_search');
+        if ($dateSearch) {
+            try {
+                $parsedDate = Carbon::createFromFormat('!Y-m-d', $dateSearch);
+                $dateSearch = $parsedDate && $parsedDate->format('Y-m-d') === $dateSearch ? $dateSearch : null;
+            } catch (\Exception $e) {
+                $dateSearch = null;
+            }
+        }
+        if ($dateSearch) {
+            $selectedDate = Carbon::createFromFormat('!Y-m-d', $dateSearch);
+            $from = $selectedDate->copy()->startOfDay();
+            $to = $selectedDate->copy()->endOfDay();
+        }
+        $singleDateHistory = $tab === 'history' && $from->toDateString() === $to->toDateString();
+        $singleDateSales = $tab === 'sales' && $from->toDateString() === $to->toDateString();
 
         $query = SaleReturn::with('shop', 'product', 'processedBy', 'saleItem')
             ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
@@ -44,6 +60,16 @@ class ReturnsController extends Controller
 
         $totals = (clone $query)->toBase()->selectRaw('count(*) as count, coalesce(sum(quantity), 0) as quantity, coalesce(sum(amount), 0) as amount')->first();
         $returns = $query->latest()->paginate(10, ['*'], 'history_page')->withQueryString();
+        $dailyReturns = null;
+        if ($tab === 'history' && !$singleDateHistory) {
+            $returnDate = DB::raw('coalesce(returned_at, created_at)');
+            $dailyReturns = SaleReturn::query()
+                ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+                ->when($dateSearch, fn ($q) => $q->whereBetween($returnDate, [Carbon::parse($dateSearch)->startOfDay(), Carbon::parse($dateSearch)->endOfDay()]))
+                ->selectRaw('DATE(coalesce(returned_at, created_at)) as return_date, count(*) as count, coalesce(sum(quantity), 0) as quantity, coalesce(sum(amount), 0) as amount')
+                ->groupBy('return_date')->orderByDesc('return_date')
+                ->paginate(15, ['*'], 'dates_page')->withQueryString();
+        }
 
         // Sales that still have something left to return.
         $sales = Sale::with('shop', 'customer', 'staff', 'admin')
@@ -58,7 +84,54 @@ class ReturnsController extends Controller
             ->paginate(10, ['*'], 'sales_page')
             ->withQueryString();
 
-        return view('pages.returns.sales', $this->shared($shopId, $from, $to) + compact('returns', 'totals', 'sales', 'tab', 'search'));
+        $dailySales = null;
+        if ($tab === 'sales' && !$singleDateSales) {
+            $dailySales = Sale::query()
+                ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+                ->selectRaw('DATE(created_at) as sale_date, count(*) as count, coalesce(sum(total), 0) as total, coalesce(sum(remaining_amount), 0) as credit')
+                ->groupBy('sale_date')->orderByDesc('sale_date')
+                ->paginate(15, ['*'], 'dates_page')->withQueryString();
+        }
+
+        if ($tab === 'sales') {
+            $totals = Sale::query()->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
+                ->whereBetween('created_at', [$from, $to])
+                ->toBase()->selectRaw('count(*) as count, coalesce(sum(total), 0) as amount, coalesce(sum(remaining_amount), 0) as credit')
+                ->first();
+        }
+
+        return view('pages.returns.sales', $this->shared($shopId, $from, $to) + compact('returns', 'totals', 'sales', 'tab', 'search', 'dateSearch', 'dailyReturns', 'dailySales', 'singleDateHistory', 'singleDateSales'));
+    }
+
+    public function dateReport(Request $request, string $date)
+    {
+        try {
+            $parsedDate = Carbon::createFromFormat('!Y-m-d', $date);
+            if (!$parsedDate || $parsedDate->format('Y-m-d') !== $date) {
+                abort(404);
+            }
+        } catch (\Exception $e) {
+            abort(404);
+        }
+
+        $requestedDate = $request->query('date_search');
+        if ($requestedDate && $requestedDate !== $date) {
+            try {
+                $requested = Carbon::createFromFormat('!Y-m-d', $requestedDate);
+                if ($requested && $requested->format('Y-m-d') === $requestedDate) {
+                    return redirect()->route('returns.sales.date-report', array_filter([
+                        'date' => $requestedDate,
+                        'shop' => $request->query('shop'),
+                    ], fn ($value) => $value !== null && $value !== ''));
+                }
+            } catch (\Exception $e) {
+                // Ignore malformed replacement dates and keep the route date.
+            }
+        }
+
+        $tab = $request->query('tab') === 'history' ? 'history' : 'sales';
+        $request->merge(['tab' => $tab, 'date_search' => $date]);
+        return $this->sales($request);
     }
 
     /**
