@@ -50,9 +50,11 @@
                         entries
                     </label>
                 </div>
-                <div>
-                    <input type="search" id="productSearch" class="form-control form-control-sm w-auto" placeholder="Search Products">
-                </div>
+                <form method="GET" action="{{ route('products.index') }}" class="d-flex gap-2">
+                    <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm w-auto" placeholder="Search name or barcode">
+                    <button type="submit" class="btn btn-sm btn-primary">Search</button>
+                    @if(request('q'))<a href="{{ route('products.index') }}" class="btn btn-sm btn-outline-secondary">Clear</a>@endif
+                </form>
             </div>
 
             <!-- Product Table -->
@@ -62,8 +64,8 @@
                         <tr>
                             <th>S/N</th>
                             <th>Img</th>
-                            <th>Name</th>
-                            <th>Available Quantity</th>
+                            <th>Product</th>
+                            <th>Qty</th>
                             <th>Unit</th>
                             <th>Sale Price</th>
                             <th>Expire Date</th>
@@ -80,7 +82,10 @@
                                     <img src="https://via.placeholder.com/50" alt="No Image" class="img-thumbnail">
                                 @endif
                             </td>
-                            <td>{{ $product->name }}</td>
+                            <td>
+                                {{ $product->name }}
+                                @if($product->barcode)<small class="d-block text-muted">{{ $product->barcode }}</small>@endif
+                            </td>
                             <td>{{ $product->quantity ?? 0 }}</td>
                             <td>{{ $product->unit?->name ?? '-' }}</td>
                             <td>{{ $product->selling_price ? number_format($product->selling_price) : '-' }}</td>
@@ -88,7 +93,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="7">No products found.</td>
+                            <td colspan="8">No products found.</td>
                         </tr>
                         @endforelse
                     </tbody>
