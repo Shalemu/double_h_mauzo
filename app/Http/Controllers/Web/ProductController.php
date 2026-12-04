@@ -35,6 +35,17 @@ public function index()
     $stockFilter = StockFilter::fromInput(request()->route('filter') ?? request()->query('filter'));
     $filter = $stockFilter->value;
     $applyInventoryFilter = fn ($query) => $stockFilter->apply($query);
+    $search = trim((string) request()->query('q', ''));
+    $applySearch = function ($query) use ($search) {
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                    ->orWhere('barcode', 'like', '%' . $search . '%');
+            });
+        }
+
+        return $query;
+    };
 
     if (\App\Models\Staff::current()) {
         $staff = \App\Models\Staff::current();
@@ -48,7 +59,8 @@ public function index()
         // row (and filtering it in PHP) crashed this page. Cap each list
         // and do the filtering in SQL instead.
         $displayLimit = 500;
-        $productsQuery = Products::where('shop_id', $staff->shop_id);
+        $shopProductsQuery = Products::where('shop_id', $staff->shop_id);
+        $productsQuery = $applySearch(clone $shopProductsQuery);
         $products = $applyInventoryFilter(clone $productsQuery)->orderByDesc('quantity')->orderBy('name')
             ->limit($displayLimit)->get();
 
@@ -57,19 +69,19 @@ public function index()
 
         $today = Carbon::today();
 
-        $runningOutProducts = (clone $productsQuery)->where('quantity', '>', 0)
+        $runningOutProducts = (clone $shopProductsQuery)->where('quantity', '>', 0)
             ->whereColumn('quantity', '<=', 'min_quantity')
             ->limit($displayLimit)->get();
 
-        $expiringProducts = (clone $productsQuery)->whereNotNull('expire_date')
+        $expiringProducts = (clone $shopProductsQuery)->whereNotNull('expire_date')
             ->whereBetween('expire_date', [$today, $today->copy()->addDays(7)])
             ->limit($displayLimit)->get();
 
-        $expiredProducts = (clone $productsQuery)->whereNotNull('expire_date')
+        $expiredProducts = (clone $shopProductsQuery)->whereNotNull('expire_date')
             ->where('expire_date', '<', $today)
             ->limit($displayLimit)->get();
 
-        $finishedProducts = (clone $productsQuery)->where('quantity', 0)
+        $finishedProducts = (clone $shopProductsQuery)->where('quantity', 0)
             ->limit($displayLimit)->get();
 
         // Note: products has no "disposed" column — always empty, matching
@@ -101,7 +113,7 @@ public function index()
         // Admin is focused on one shop via the active-shop switcher —
         // behaves like a regular shop-scoped admin (no shop picker needed,
         // it's implied), but still capped/sorted safely.
-        $productsQuery = $applyInventoryFilter(Products::where('shop_id', $activeShop->id));
+        $productsQuery = $applyInventoryFilter($applySearch(Products::where('shop_id', $activeShop->id)));
         $productsTotal = (clone $productsQuery)->count();
         $products = (clone $productsQuery)
             ->orderByDesc('quantity')->orderBy('name')
@@ -112,12 +124,12 @@ public function index()
         // (a shop can hold tens of thousands) crashes the page, so the
         // list is capped for display; the bulk-assign tool still operates
         // on the full table regardless of what's shown here.
-        $productsQuery = $applyInventoryFilter(Products::query());
+        $productsQuery = $applyInventoryFilter($applySearch(Products::query()));
         $productsTotal = (clone $productsQuery)->count();
         $products = $productsQuery->with('shop')->latest()->limit($productsDisplayLimit)->get();
     } else {
         $products = $admin->shop
-            ? $applyInventoryFilter(Products::where('shop_id', $admin->shop->id))->get()
+            ? $applyInventoryFilter($applySearch(Products::where('shop_id', $admin->shop->id)))->get()
             : collect();
     }
 

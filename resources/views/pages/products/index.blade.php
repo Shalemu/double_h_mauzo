@@ -173,23 +173,28 @@
     <!-- START: ecommerce/product-list -->
     <section class="card products-page-card w-100">
         <!-- Card Header -->
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span class="fw-bold"><i class="bi bi-list-ul me-2"></i>{{ $productFilter === 'all' ? 'Product List' : $productPageTitle }}
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold fs-5"><i class="bi bi-box-seam me-2 text-primary"></i>{{ $productFilter === 'all' ? 'Product List' : $productPageTitle }}</span>
                 @if($productFilter !== 'all')
-                    <span class="badge bg-primary ms-2">
+                    <span class="badge rounded-pill bg-primary-subtle text-primary">
                         {{ ['in_stock' => 'In Stock', 'expired' => 'Expired', 'out_of_stock' => 'Out of Stock', 'running_out' => 'Running Out', 'expiring' => 'Expiring'][$productFilter] ?? 'Filtered' }}
                     </span>
-                    <a href="{{ route('products.index') }}" class="small fw-normal ms-2">Clear filter</a>
                 @endif
-            </span>
-            @if($productsTotal !== null && $productsTotal > $products->count())
-                <span class="text-muted small">
-                    Showing latest {{ $products->count() }} of {{ number_format($productsTotal) }} item(s) —
-                    use search/export or the bulk-assign tool above for the full set.
-                </span>
-            @else
-                <span class="text-muted small">{{ $products->count() }} item(s)</span>
-            @endif
+            </div>
+            <form method="GET" action="{{ route('products.index') }}" id="productSearchForm" class="product-search-form">
+                @if($productFilter !== 'all')
+                    <input type="hidden" name="filter" value="{{ $productFilter }}">
+                @endif
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input type="search" name="q" value="{{ request('q') }}" id="productSearchInput" class="form-control"
+                           placeholder="Search name or barcode" aria-label="Search products by name or barcode" autocomplete="off">
+                    @if(request('q'))
+                        <a href="{{ route('products.index', $productFilter !== 'all' ? ['filter' => $productFilter] : []) }}" class="btn btn-outline-secondary" aria-label="Clear search" title="Clear search"><i class="bi bi-x-lg"></i></a>
+                    @endif
+                </div>
+            </form>
         </div>
 
         <!-- Card Body -->
@@ -203,11 +208,11 @@
                         <th><input type="checkbox" id="selectAllProducts"></th>
                         @endif
                         <th>Img</th>
-                        <th>Name</th>
+                        <th>Product</th>
                         @if($globalMode)
                         <th>Shop</th>
                         @endif
-                        <th class="text-center">Available Quantity</th>
+                        <th class="text-center">Qty</th>
                         <th class="text-center">Unit</th>
                         <th class="text-end">Purchase Price</th>
                         <th class="text-end">Retail Price</th>
@@ -229,7 +234,10 @@
                 <img src="https://via.placeholder.com/50" alt="No Image">
             @endif
         </td>
-        <td class="fw-semibold" data-col="name">{{ $product->name }}</td>
+        <td class="fw-semibold" data-col="name">
+            {{ $product->name }}
+            @if($product->barcode)<small class="d-block text-muted fw-normal">{{ $product->barcode }}</small>@endif
+        </td>
         @if($globalMode)
         <td>
             @if($product->shop)
@@ -246,8 +254,9 @@
         <td class="text-end" data-col="wholesale_price">{{ $product->wholesale_price ? number_format($product->wholesale_price) : '-' }}</td>
         <td class="text-center" data-col="expire_date">{{ $product->expire_date ? \Carbon\Carbon::parse($product->expire_date)->format('Y-m-d') : '-' }}</td>
         <td class="text-center">
-            <div class="btn-group">
-               <button class="btn btn-primary btn-sm edit-product-btn"
+            <div class="d-inline-flex gap-1">
+               <button type="button" class="btn btn-outline-primary btn-sm rounded-circle edit-product-btn"
+        style="width:34px;height:34px;padding:0" title="Edit product" aria-label="Edit {{ $product->name }}"
         data-id="{{ $product->id }}"
         data-name="{{ $product->name }}"
         data-barcode="{{ $product->barcode }}"
@@ -261,21 +270,14 @@
         data-wholesale="{{ $product->wholesale_price }}"
         data-expire="{{ $product->expire_date }}"
         data-image="{{ $product->image ? asset('storage/'.$product->image) : '' }}">
-    <i class="fa fa-edit"></i>
+    <i class="bi bi-pencil-square"></i>
 </button>
-
-                <ul class="dropdown-menu">
-                    <li><a class="dropdown-item" href="#"><i class="fa fa-tags"></i> Category</a></li>
-                    <li><a class="dropdown-item" href="#"><i class="fa fa-picture-o"></i> Image</a></li>
-                    <li><a class="dropdown-item" href="#"><i class="fa fa-usd"></i> Price</a></li>
-                    <li><a class="dropdown-item" href="#"><i class="fa fa-adn"></i> Attributes</a></li>
-                </ul>
-               
                 <form action="{{ route('products.destroy', $product->id) }}" method="POST" style="display:inline-block;">
             @csrf
             @method('DELETE')
-            <button type="button" class="btn btn-danger btn-sm btn-delete" data-id="{{ $product->id }}">
-                <i class="fa fa-trash"></i> Delete
+            <button type="button" class="btn btn-outline-danger btn-sm rounded-circle btn-delete"
+                    style="width:34px;height:34px;padding:0" title="Delete product" aria-label="Delete {{ $product->name }}" data-id="{{ $product->id }}">
+                <i class="bi bi-trash3"></i>
             </button>
         </form>
             </div>

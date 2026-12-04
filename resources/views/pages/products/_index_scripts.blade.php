@@ -2,14 +2,36 @@
 $(document).ready(function() {
 $('#productTable').DataTable({
     "paging": true,            // Enable pagination
-    "lengthChange": true,      // Allow user to change number of items per page
+    "lengthChange": false,     // Keep the table controls compact; pagination remains available.
     "pageLength": 10,          // Default rows per page
-    "searching": true,         // Enable search box
+    "searching": false,        // The database search above handles name and barcode across the full result set.
     "ordering": true,          // Enable sorting
     "info": true,              // Show "Showing 1 to X of Y entries"
     "autoWidth": false,
     "responsive": true         // Make table responsive
 });
+
+const productSearchInput = document.getElementById('productSearchInput');
+const productSearchForm = document.getElementById('productSearchForm');
+if (productSearchInput && productSearchForm) {
+    let searchTimer;
+    const restoreSearchFocus = sessionStorage.getItem('productSearchFocus') === '1';
+    if (restoreSearchFocus) {
+        const cursor = Number(sessionStorage.getItem('productSearchCursor') || productSearchInput.value.length);
+        sessionStorage.removeItem('productSearchFocus');
+        sessionStorage.removeItem('productSearchCursor');
+        productSearchInput.focus();
+        productSearchInput.setSelectionRange(cursor, cursor);
+    }
+    productSearchInput.addEventListener('input', function() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            sessionStorage.setItem('productSearchFocus', '1');
+            sessionStorage.setItem('productSearchCursor', productSearchInput.selectionStart);
+            productSearchForm.requestSubmit();
+        }, 450);
+    });
+}
 });
 
 @if($globalMode)
