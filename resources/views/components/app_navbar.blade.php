@@ -6,7 +6,10 @@
         ? trim($staffUser->first_name . ' ' . $staffUser->last_name)
         : ($adminUser->name ?? 'User');
     $showShopPill = !$isStaff && $adminUser && $adminUser->isAdminTier();
-    $switchShops = $showShopPill ? \App\Models\Shops::orderBy('name')->get(['id', 'name']) : collect();
+    // Only the shops this person may work in; someone limited to some shops
+    // always has one selected (ScopeToAccessibleShops), so no "All shops".
+    $switchShops = $showShopPill ? \App\Models\Shops::accessibleBy($adminUser)->orderBy('name')->get(['id', 'name']) : collect();
+    $canViewAllShops = $showShopPill && !$adminUser->isShopRestricted();
     $activeShopName = $showShopPill && session('active_shop_id')
         ? optional($switchShops->firstWhere('id', session('active_shop_id')))->name
         : null;
@@ -81,7 +84,15 @@ html[data-bs-theme="dark"] .navbar-notify-item:hover{ background:#273449; }
                     <i class="bi bi-list fs-5"></i>
                 </a>
             </li>
-            @if($showShopPill)
+            @if($showShopPill && !$canViewAllShops && $switchShops->count() <= 1)
+                {{-- Limited to a single shop: nothing to switch to --}}
+                <li class="nav-item d-none d-md-block">
+                    <span class="nav-link navbar-shop-link" title="Your shop">
+                        <i class="bi bi-shop me-1" aria-hidden="true"></i>
+                        Shop : {{ $activeShopName ?? optional($switchShops->first())->name ?? '—' }}
+                    </span>
+                </li>
+            @elseif($showShopPill)
                 {{-- Same style as Faramas' "Location : …"; opens a menu to switch shop or view all shops --}}
                 <li class="nav-item dropdown d-none d-md-block">
                     <a href="#" class="nav-link navbar-shop-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Switch shop">
@@ -89,15 +100,17 @@ html[data-bs-theme="dark"] .navbar-notify-item:hover{ background:#273449; }
                         Shop : {{ $activeShopName ?? 'All shops' }}
                     </a>
                     <div class="dropdown-menu shadow-sm py-1" style="min-width:230px">
-                        <form method="POST" action="{{ route('admin.activeShop.clear') }}">
-                            @csrf
-                            @method('DELETE')
-                            <button class="dropdown-item d-flex align-items-center gap-2 {{ $activeShopName ? '' : 'active' }}">
-                                <i class="bi bi-grid"></i> All shops
-                                @unless($activeShopName)<i class="bi bi-check2 ms-auto"></i>@endunless
-                            </button>
-                        </form>
-                        <div class="dropdown-divider"></div>
+                        @if($canViewAllShops)
+                            <form method="POST" action="{{ route('admin.activeShop.clear') }}">
+                                @csrf
+                                @method('DELETE')
+                                <button class="dropdown-item d-flex align-items-center gap-2 {{ $activeShopName ? '' : 'active' }}">
+                                    <i class="bi bi-grid"></i> All shops
+                                    @unless($activeShopName)<i class="bi bi-check2 ms-auto"></i>@endunless
+                                </button>
+                            </form>
+                            <div class="dropdown-divider"></div>
+                        @endif
                         @foreach($switchShops as $switchShop)
                             @php $isCurrent = (string) session('active_shop_id') === (string) $switchShop->id; @endphp
                             <form method="POST" action="{{ route('admin.activeShop.set') }}">
@@ -109,8 +122,10 @@ html[data-bs-theme="dark"] .navbar-notify-item:hover{ background:#273449; }
                                 </button>
                             </form>
                         @endforeach
-                        <div class="dropdown-divider"></div>
-                        <a class="dropdown-item small text-muted" href="{{ route('dashboard.shop') }}"><i class="bi bi-gear me-1"></i> Manage shops</a>
+                        @if($adminUser->hasPermission('shops.view'))
+                            <div class="dropdown-divider"></div>
+                            <a class="dropdown-item small text-muted" href="{{ route('dashboard.shop') }}"><i class="bi bi-gear me-1"></i> Manage shops</a>
+                        @endif
                     </div>
                 </li>
             @endif

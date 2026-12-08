@@ -10,7 +10,7 @@ class RedirectIfAuthenticated
     public function handle($request, Closure $next, ...$guards)
     {
         if ($user = Auth::user()) {
-            return redirect()->route($user->isStaff() ? 'staff.dashboard' : 'dashboard.admin');
+            return redirect()->route($user->isStaff() && !$user->isAdminTier() ? 'staff.dashboard' : 'dashboard.admin');
         }
 
         return $next($request);

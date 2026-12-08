@@ -1,22 +1,25 @@
 @php
-    $isStaff = \App\Models\Staff::current();
-    $staffUser = $isStaff ? \App\Models\Staff::current() : null;
-    $adminUser = $isStaff ? null : Auth::user();
-    $activeShop = (!$isStaff && $adminUser)
+    // Menus come from the account, not the page: a staff account gets the
+    // staff (POS) menu, and anyone whose role has admin-panel permissions
+    // (staff included) also gets the admin menu, each link filtered by permission.
+    $authUser = Auth::user();
+    $staffUser = ($authUser && $authUser->isStaff()) ? $authUser : null;
+    $adminUser = ($authUser && (!$staffUser || $authUser->isAdminTier())) ? $authUser : null;
+    $activeShop = $adminUser
         ? (session('active_shop_id') ? \App\Models\Shops::find(session('active_shop_id')) : null)
         : null;
-    $pendingOrders = (!$isStaff && $adminUser && $adminUser->isAdminTier())
+    $pendingOrders = ($adminUser && $adminUser->isAdminTier())
         ? \App\Models\Order::where('status', 'pending')
             ->when($activeShop, fn ($q) => $q->where('shop_id', $activeShop->id))
             ->count()
         : 0;
-    $openIssues = (!$isStaff && $adminUser && $adminUser->isAdminTier())
+    $openIssues = ($adminUser && $adminUser->isAdminTier())
         ? \App\Models\Feedback::where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'resolved'))
             ->when($activeShop, fn ($q) => $q->where('shop_id', $activeShop->id))
             ->count()
         : 0;
     // Purchase orders waiting to be received (Purchases › Receive Orders).
-    $pendingPurchases = (!$isStaff && $adminUser && $adminUser->hasPermission('purchases.receive'))
+    $pendingPurchases = ($adminUser && $adminUser->hasPermission('purchases.receive'))
         ? \App\Models\PurchaseInvoice::pending()
             ->when($activeShop, fn ($q) => $q->where('shop_id', $activeShop->id))
             ->count()
@@ -125,16 +128,16 @@
         <nav class="mt-2">
             @php
                 // Menu definition lives in config/sidebar.php.
-                $user = $staffUser ?? $adminUser;
+                $user = $authUser;
                 $badges = ['pending_orders' => $pendingOrders, 'open_issues' => $openIssues, 'pending_purchases' => $pendingPurchases];
 
                 $isDistributor = $staffUser && \App\Models\Distribution::where('staff_id', $staffUser->id)->exists();
                 $onTrip = $isDistributor && \App\Models\Distribution::openFor($staffUser->id);
-                $allowed = function (array $item) use ($isStaff, $can, $adminUser, $isDistributor, $onTrip) {
-                    if (!empty($item['super_user']) && !($adminUser && $adminUser->super_user)) return false;
+                $allowed = function (array $item, string $menu) use ($can, $authUser, $adminUser, $isDistributor, $onTrip) {
+                    if (!empty($item['super_user']) && !($authUser && $authUser->super_user)) return false;
                     if (!empty($item['distributor']) && !$isDistributor) return false;
                     if (!empty($item['hide_on_trip']) && $onTrip) return false;
-                    if ($isStaff) {
+                    if ($menu === 'staff') {
                         $permission = $item['permission'] ?? null;
                         return $permission === null || collect((array) $permission)->contains($can);
                     }
@@ -149,19 +152,64 @@
                 $params = fn (array $item) => collect($item['params'] ?? [])->map(fn ($attr) => $user->{$attr})->all();
 
                 // Drop links the user may not open, and groups left with no children.
-                $sections = collect(config('sidebar.' . ($isStaff ? 'staff' : 'admin'), []))
-                    ->map(function ($section) use ($allowed) {
-                        $section['items'] = collect($section['items'] ?? [])->map(function ($item) use ($allowed) {
-                            if (isset($item['children'])) {
-                                $item['children'] = array_values(array_filter($item['children'], $allowed));
-                                return $item['children'] ? $item : null;
-                            }
-                            return $allowed($item) ? $item : null;
-                        })->filter()->values();
-                        return $section;
-                    })
-                    ->filter(fn ($section) => $section['items']->isNotEmpty())
-                    ->values();
+                $menuSections = function (string $menu) use ($allowed) {
+                    $keep = fn ($item) => $allowed($item, $menu);
+                    return collect(config('sidebar.' . $menu, []))
+                        ->map(function ($section) use ($keep) {
+                            $section['items'] = collect($section['items'] ?? [])->map(function ($item) use ($keep) {
+                                if (isset($item['children'])) {
+                                    $item['children'] = array_values(array_filter($item['children'], $keep));
+                                    return $item['children'] ? $item : null;
+                                }
+                                return $keep($item) ? $item : null;
+                            })->filter()->values();
+                            return $section;
+                        })
+                        ->filter(fn ($section) => $section['items']->isNotEmpty())
+                        ->values();
+                };
+
+                $staffSections = $staffUser ? $menuSections('staff') : collect();
+                $adminSections = $adminUser ? $menuSections('admin') : collect();
+
+                // Staff with admin-panel permissions get one menu: the admin
+                // menu, with their staff links merged into the matching sections
+                // and a single POS (the admin POS when the role has it, else the
+                // staff POS in its place).
+                if ($staffSections->isNotEmpty() && $adminSections->isNotEmpty()) {
+                    $posRoutes = ['staff.dashboard', 'admin.pos.index'];
+                    $isPos = fn ($item) => in_array($item['route'] ?? null, $posRoutes, true);
+                    $staffItems = $staffSections->flatMap(fn ($section) => $section['items']->map(fn ($item) => $item + ['section' => $section['title'] ?? null]));
+                    $hasAdminPos = $adminSections->contains(fn ($section) => $section['items']->contains($isPos));
+                    $staffPos = $staffItems->first($isPos);
+                    $sectionFor = ['Sales' => 'Sales', 'Stock' => 'Inventory', 'Other' => 'Administration'];
+
+                    foreach ($staffItems->reject($isPos) as $item) {
+                        $title = $sectionFor[$item['section']] ?? 'Administration';
+                        $index = $adminSections->search(fn ($section) => ($section['title'] ?? null) === $title);
+                        if ($index === false) {
+                            $adminSections->push(['title' => $title, 'items' => collect()]);
+                            $index = $adminSections->count() - 1;
+                        }
+                        $section = $adminSections[$index];
+                        $section['items'] = $section['items']->push($item);
+                        $adminSections[$index] = $section;
+                    }
+
+                    if (!$hasAdminPos && $staffPos) {
+                        $index = $adminSections->search(fn ($section) => ($section['title'] ?? null) === 'Sales');
+                        if ($index === false) {
+                            $adminSections->prepend(['title' => 'Sales', 'items' => collect([$staffPos])]);
+                        } else {
+                            $section = $adminSections[$index];
+                            $section['items'] = $section['items']->prepend($staffPos);
+                            $adminSections[$index] = $section;
+                        }
+                    }
+
+                    $staffSections = collect();
+                }
+                $sections = $staffSections->concat($adminSections)->values();
             @endphp
 
             <ul class="nav flex-column" id="sidebarAccordion">

@@ -62,6 +62,7 @@ class Kernel extends HttpKernel
         'superadmin' => \App\Http\Middleware\SuperAdminMiddleware::class,
         'permission' => \App\Http\Middleware\PermissionMiddleware::class,
         'panel.permission' => \App\Http\Middleware\PanelPermissionMiddleware::class,
+        'shop.scope' => \App\Http\Middleware\ScopeToAccessibleShops::class,
 
         // API tokens (Sanctum). Every token is created with one ability:
         // 'staff' or 'admin'. abilities:staff = token must have ALL listed;

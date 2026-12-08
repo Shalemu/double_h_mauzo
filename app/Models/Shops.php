@@ -42,6 +42,14 @@ class Shops extends Model
         return $query->where('type', ShopType::Store->value);
     }
 
+    // Only the shops this person may work in (Users::accessibleShopIds()).
+    public function scopeAccessibleBy($query, $user)
+    {
+        $ids = $user?->accessibleShopIds();
+
+        return $ids === null ? $query : $query->whereIn($this->qualifyColumn('id'), $ids);
+    }
+
     // Name with a "(Store)" tag, for pickers that list shops and stores together.
     public function getLabelAttribute(): string
     {

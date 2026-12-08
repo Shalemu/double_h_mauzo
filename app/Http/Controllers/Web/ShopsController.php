@@ -25,7 +25,8 @@ class ShopsController extends Controller
         // here — a single shop can hold tens of thousands of products, and
         // loading every row into PHP just to sum() them was crashing the
         // page. Everything below is aggregated in SQL instead.
-        $shops = Shops::sellingShops()->with(['staff', 'expenses', 'fixedExpenses'])
+        $shops = Shops::sellingShops()->accessibleBy(Auth::user())
+            ->with(['staff', 'expenses', 'fixedExpenses'])
             ->orderBy('name')
             ->get();
 
@@ -138,16 +139,22 @@ class ShopsController extends Controller
         $request->validate(['shop_id' => 'required|exists:shops,id']);
 
         $shop = Shops::findOrFail($request->shop_id);
+        abort_unless(Auth::user()->canAccessShop($shop->id), 403, 'You do not have access to this shop.');
         session(['active_shop_id' => $shop->id]);
 
         return redirect()->back()->with('success', "Now working in \"{$shop->name}\".");
     }
 
     /**
-     * Drop back to the global, all-shops view.
+     * Drop back to the global, all-shops view (only for people who may see
+     * every shop; everyone else always works in one of their shops).
      */
     public function clearActiveShop()
     {
+        if (Auth::user()->isShopRestricted()) {
+            return redirect()->back()->with('error', 'You can only work in the shops assigned to you.');
+        }
+
         session()->forget('active_shop_id');
 
         return redirect()->back()->with('success', 'Switched back to all shops.');

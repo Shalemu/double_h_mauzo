@@ -18,11 +18,11 @@ class StaffController extends Controller
 
 public function index()
 {
-    $staff = Staff::with(['shop', 'role'])
+    $staff = Staff::with(['shop', 'role', 'accessShops'])
         ->when(session('active_shop_id'), fn ($q, $shopId) => $q->where('shop_id', $shopId))
         ->latest()
         ->get();
-    $shops = Shops::orderBy('name')->get();
+    $shops = Shops::accessibleBy(auth()->user())->orderBy('name')->get();
 
     // Only show roles for normal staff
     $roles = Role::whereNotIn('name', ['admin', 'super admin'])
@@ -50,10 +50,10 @@ public function index()
             'role_id'    => 'required|exists:roles,id',
             'password'   => 'required|confirmed|min:4',
             'wages'      => 'nullable|numeric|min:0',
-        ]);
+        ] + self::shopAccessRules());
 
         // Create staff
-        Staff::create([
+        $staff = Staff::create([
             'first_name' => $validated['first_name'],
             'last_name'  => $validated['last_name'],
             'phone'      => $validated['phone'],
@@ -64,6 +64,8 @@ public function index()
             'password'   => Hash::make($validated['password']),
         ]);
 
+        self::saveShopAccess($staff, $validated);
+
         return redirect()
             ->back()
             ->with('success', 'Staff registered successfully.');
@@ -72,8 +74,8 @@ public function index()
   // Show edit form
 public function edit($id)
 {
-    $staff = Staff::findOrFail($id);
-    $shops = Shops::orderBy('name')->get();
+    $staff = self::findAccessible($id)->load('accessShops');
+    $shops = Shops::accessibleBy(auth()->user())->orderBy('name')->get();
     $roles = Role::whereNotIn('name', ['admin', 'super admin'])->orderBy('name')->get();
 
     return view('pages.admin.staff_edit', compact('staff', 'shops', 'roles'));
@@ -82,7 +84,7 @@ public function edit($id)
 // Update staff
 public function update(Request $request, $id)
 {
-    $staff = Staff::findOrFail($id);
+    $staff = self::findAccessible($id);
 
     $validated = $request->validate([
         'first_name' => 'required|string|max:255',
@@ -93,7 +95,7 @@ public function update(Request $request, $id)
         'role_id'    => 'required|exists:roles,id',
         'wages'      => 'nullable|numeric|min:0',
         'password'   => 'nullable|confirmed|min:4',
-    ]);
+    ] + self::shopAccessRules());
 
     $staff->first_name = $validated['first_name'];
     $staff->last_name = $validated['last_name'];
@@ -109,15 +111,16 @@ public function update(Request $request, $id)
 
     $staff->save();
 
-  
+    self::saveShopAccess($staff, $validated);
+
 return redirect()->route('staff.manage.index')->with('success', 'Staff updated successfully.');
 
-    
+
 }
 
 public function destroy($id)
 {
-    $staff = Staff::findOrFail($id);
+    $staff = self::findAccessible($id);
     $staff->delete();
 
     return redirect()->route('staff.manage.index')->with('success', 'Staff deleted successfully.');
@@ -126,7 +129,7 @@ public function destroy($id)
 /** Remove distributor duties by moving the staff member to another role. */
 public function removeDistributor(Request $request, $id)
 {
-    $staff = Staff::findOrFail($id);
+    $staff = self::findAccessible($id);
     $data = $request->validate([
         'role_id' => ['required', 'exists:roles,id', function ($attribute, $value, $fail) {
             if (mb_strtolower((string) Role::find($value)?->name) === 'distributor') {
@@ -139,6 +142,55 @@ public function removeDistributor(Request $request, $id)
     $staff->save();
 
     return redirect()->route('staff.manage.index')->with('success', 'Distributor assignment removed.');
+}
+
+/*
+|--------------------------------------------------------------------------
+| Shop access (the "Shop access" field on the staff forms)
+|--------------------------------------------------------------------------
+| own      = only the shop they work in (the default)
+| selected = their shop plus the shops ticked
+| all      = every shop
+| Someone limited to some shops can only hand out shops they have themselves.
+*/
+
+private static function shopAccessRules(): array
+{
+    $actor = auth()->user();
+
+    return [
+        'shop_access'       => ['nullable', 'in:own,selected,all', function ($attribute, $value, $fail) use ($actor) {
+            if ($value === 'all' && $actor->isShopRestricted()) {
+                $fail('You can only give access to the shops assigned to you.');
+            }
+        }],
+        'access_shop_ids'   => 'nullable|array',
+        'access_shop_ids.*' => ['integer', 'exists:shops,id', function ($attribute, $value, $fail) use ($actor) {
+            if (!$actor->canAccessShop($value)) {
+                $fail('You can only give access to the shops assigned to you.');
+            }
+        }],
+    ];
+}
+
+private static function saveShopAccess(Staff $staff, array $validated): void
+{
+    // Field not sent: leave their shop access as it is.
+    if (empty($validated['shop_access'])) {
+        return;
+    }
+
+    $mode = $validated['shop_access'];
+    $staff->syncShopAccess($mode, $mode === 'selected' ? ($validated['access_shop_ids'] ?? []) : []);
+}
+
+// Staff of a shop outside the signed-in person's shop access are not theirs to manage.
+private static function findAccessible($id): Staff
+{
+    $staff = Staff::findOrFail($id);
+    abort_unless(auth()->user()->canAccessShop($staff->shop_id), 403, 'You do not have access to this shop.');
+
+    return $staff;
 }
 
 }

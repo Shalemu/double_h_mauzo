@@ -50,8 +50,10 @@ class LoginController extends Controller
             $user = Auth::user();
             Log::info("Admin login success", ['user_id' => $user->id, 'role_id' => $user->role_id]);
 
-            // Only allow admin/sub-admin roles, or a Super Admin regardless of role_id
-            if (in_array($user->role_id, [1, 2]) || $user->super_user) {
+            // Admin/manager roles, super users, or any role given admin-panel
+            // permissions on Roles & Permissions (e.g. a "supervisor" role).
+            // Unapproved registrations (role_id 0) have none and are refused.
+            if ($user->isAdminTier()) {
                 $request->session()->regenerate();
                 return redirect()->route('dashboard.admin');
             }
@@ -72,8 +74,9 @@ class LoginController extends Controller
 
             Log::info("Staff login success", ['staff_id' => $staff->id, 'shop_id' => $staff->shop_id]);
 
-            // Redirect to staff dashboard
-            return redirect()->route('staff.dashboard');
+            // Staff whose role has admin-panel permissions use the admin panel
+            // (same menu and POS as admins); everyone else the staff POS.
+            return redirect()->route($staff->isAdminTier() ? 'dashboard.admin' : 'staff.dashboard');
         }
 
         Log::info("Staff login attempt failed for $login");

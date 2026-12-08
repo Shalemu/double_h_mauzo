@@ -39,6 +39,7 @@ class Users extends Authenticatable
         'shop_id',
         'wages',
         'super_user',
+        'all_shops',
         'user_type',
         'login_trials',
         'password_reset',
@@ -53,6 +54,7 @@ class Users extends Authenticatable
     protected $casts = [
         'verified' => 'boolean',
         'super_user' => 'boolean',
+        'all_shops' => 'boolean',
         'password_reset' => 'boolean',
         'verified_at' => 'datetime',
         'expires_at' => 'datetime',
@@ -165,6 +167,70 @@ class Users extends Authenticatable
             ->all();
 
         return (bool) array_diff($this->role->permissionKeys(), $staffOnly);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Shop access
+    |--------------------------------------------------------------------------
+    | Which shops this person may see and act on in the admin panel. Set on
+    | the Staff / User Management forms; enforced by ScopeToAccessibleShops.
+    */
+
+    /** Shops picked for this person on the Staff / User Management form. */
+    public function accessShops()
+    {
+        return $this->belongsToMany(Shops::class, 'shop_user', 'user_id', 'shop_id')->withTimestamps();
+    }
+
+    /** @var array<int>|null|false  false = not worked out yet this request */
+    private $accessibleShopIdsCache = false;
+
+    /**
+     * Shop ids this person may work in, or null for every shop.
+     * Full-access accounts and "all shops" accounts get null; everyone else
+     * gets the shops picked for them plus their own shop (staff).
+     */
+    public function accessibleShopIds(): ?array
+    {
+        if ($this->accessibleShopIdsCache !== false) {
+            return $this->accessibleShopIdsCache;
+        }
+
+        if ($this->hasFullAccess() || $this->all_shops) {
+            return $this->accessibleShopIdsCache = null;
+        }
+
+        $ids = $this->accessShops()->pluck('shops.id')->map(fn ($id) => (int) $id)->all();
+        if ($this->isStaff() && $this->shop_id) {
+            array_unshift($ids, (int) $this->shop_id);
+        }
+
+        return $this->accessibleShopIdsCache = array_values(array_unique($ids));
+    }
+
+    /** False when this person may see every shop. */
+    public function isShopRestricted(): bool
+    {
+        return $this->accessibleShopIds() !== null;
+    }
+
+    public function canAccessShop($shopId): bool
+    {
+        $ids = $this->accessibleShopIds();
+
+        return $ids === null || in_array((int) $shopId, $ids, true);
+    }
+
+    /**
+     * Save the "Shop access" field of the Staff / User Management forms:
+     * 'all' = every shop, otherwise exactly the shop ids given.
+     */
+    public function syncShopAccess(string $mode, array $shopIds = []): void
+    {
+        $this->forceFill(['all_shops' => $mode === 'all'])->save();
+        $this->accessShops()->sync($mode === 'all' ? [] : $shopIds);
+        $this->accessibleShopIdsCache = false;
     }
 
     public function expenses()

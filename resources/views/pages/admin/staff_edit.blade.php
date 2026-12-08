@@ -104,6 +104,17 @@
                                 <label>Confirm Password</label>
                                 <input type="password" name="password_confirmation" class="form-control">
                             </div>
+
+                            <div class="col-12">
+                                @include('pages.admin._shop_access', [
+                                    'prefix'      => 'edit-staff',
+                                    'shops'       => $shops,
+                                    'mode'        => $staff->all_shops ? 'all' : ($staff->accessShops->isNotEmpty() ? 'selected' : 'own'),
+                                    'selected'    => $staff->accessShops->pluck('id')->all(),
+                                    'withOwn'     => true,
+                                    'canGrantAll' => !auth()->user()->isShopRestricted(),
+                                ])
+                            </div>
                         </div>
                     </div>
                 </div>
