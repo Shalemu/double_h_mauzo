@@ -123,6 +123,22 @@
                                 <input type="file" name="profile_image" class="form-control" accept="image/jpeg,image/png,image/webp">
                                 <small class="text-muted">JPG, PNG or WEBP, up to 3 MB. Leave empty to keep the current photo.</small>
                             </div>
+                            <div class="col-12">
+                                @if($user->hasFullAccess())
+                                    <div class="alert alert-info py-2 small mb-0">
+                                        <i class="bi bi-info-circle"></i>
+                                        {{ $user->super_user ? 'Super Admins' : 'The admin role' }} always see every shop, whatever is chosen below.
+                                    </div>
+                                @endif
+                                @include('pages.admin._shop_access', [
+                                    'prefix'      => 'user-' . $user->id,
+                                    'shops'       => $shops,
+                                    'mode'        => $user->all_shops ? 'all' : 'selected',
+                                    'selected'    => $user->accessShops->pluck('id')->all(),
+                                    'withOwn'     => false,
+                                    'canGrantAll' => true,
+                                ])
+                            </div>
                         </div>
 
                         <hr class="my-4">

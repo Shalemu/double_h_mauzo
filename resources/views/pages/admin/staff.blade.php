@@ -197,6 +197,17 @@ $shops = $shops ?? collect();
                             </div>
                         </div>
 
+                        <div class="mb-3">
+                            @include('pages.admin._shop_access', [
+                                'prefix'      => 'new-staff',
+                                'shops'       => $shops,
+                                'mode'        => 'own',
+                                'selected'    => [],
+                                'withOwn'     => true,
+                                'canGrantAll' => !auth()->user()->isShopRestricted(),
+                            ])
+                        </div>
+
                         <div class="row g-2">
                             <div class="col-md-6">
                                 <input type="password" name="password" class="form-control" placeholder="Password" required>

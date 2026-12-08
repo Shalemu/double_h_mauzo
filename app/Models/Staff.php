@@ -45,14 +45,36 @@ class Staff extends Users
     }
 
     /**
-     * The logged-in staff member, or null when nobody — or an admin — is
-     * logged in. Replaces the old Auth::guard('staff')->user().
+     * The logged-in staff member while they are in the staff POS area
+     * (see inPosArea); null when nobody, or an admin, is logged in.
+     *
+     * A staff member whose role also has admin-panel permissions uses the
+     * admin pages as an admin-panel user would, so on those pages this is
+     * null and the shared controllers/views take their admin path (shop
+     * access is still limited by ScopeToAccessibleShops). Use
+     * auth()->user()->isStaff() to ask "is this account a staff account".
      */
     public static function current(): ?self
     {
         $user = auth()->user();
 
-        return $user instanceof self ? $user : null;
+        if (!$user instanceof self) {
+            return null;
+        }
+
+        return (!request()->route() || self::inPosArea()) ? $user : null;
+    }
+
+    /**
+     * Is this request for the staff POS area: the routes behind the `staff`
+     * middleware (routes/web.php). Checked by middleware, not by name: the
+     * admin Staff page is named staff.manage.* but is an admin-panel page.
+     */
+    public static function inPosArea(): bool
+    {
+        $route = request()->route();
+
+        return $route && in_array('staff', $route->gatherMiddleware(), true);
     }
 
     /**
@@ -75,23 +97,22 @@ class Staff extends Users
         return $this->hasMany(Order::class, 'staff_id');
     }
 
-    // Staff only ever get what their role grants — never the admin panel.
+    // Staff get exactly what their role grants: POS permissions for the staff
+    // area, and any admin-panel permissions ticked on Roles & Permissions.
     public function hasPermission(string $permission): bool
     {
         return $this->role && in_array($permission, $this->role->permissionKeys(), true);
     }
 
+    // Into the admin panel only when their role has admin-panel permissions
+    // (Users::hasAnyPanelPermission), and only for the shops they may access.
     public function isAdminTier(): bool
     {
-        return false;
+        return $this->hasAnyPanelPermission();
     }
 
+    // Never everything: a staff role is always checked permission by permission.
     public function hasFullAccess(): bool
-    {
-        return false;
-    }
-
-    public function hasAnyPanelPermission(): bool
     {
         return false;
     }

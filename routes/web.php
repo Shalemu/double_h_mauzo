@@ -194,11 +194,12 @@ Route::prefix('dashboard/staff')
 | Admin & Authenticated Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['web', 'auth', 'panel.permission'])->group(function () {
+Route::middleware(['web', 'auth', 'panel.permission', 'shop.scope'])->group(function () {
 
     // Redirect /dashboard
     Route::get('/dashboard', function () {
-        if (\App\Models\Staff::current()) return redirect()->route('staff.dashboard');
+        $user = auth()->user();
+        if ($user->isStaff() && !$user->isAdminTier()) return redirect()->route('staff.dashboard');
         return redirect()->route('dashboard.admin');
     })->name('dashboard');
 

@@ -18,8 +18,10 @@ class PanelPermissionMiddleware
         $user = Auth::user();
         $routeName = optional($request->route())->getName();
 
-        // Staff log in through the same guard but never get the admin panel.
-        if ($user?->isStaff()) {
+        // Staff whose role has no admin-panel permission stay in the POS area.
+        // A staff role with admin-panel permissions is checked below like any
+        // other role (and kept to its shops by ScopeToAccessibleShops).
+        if ($user?->isStaff() && !$user->hasAnyPanelPermission()) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Staff accounts cannot use the admin panel.'], 403);
             }
@@ -45,8 +47,13 @@ class PanelPermissionMiddleware
         }
 
         // Landing on a dashboard you can't see: go to the first page you can.
-        if ($routeName === 'dashboard.admin' && $request->isMethod('get') && ($home = self::homeFor($user))) {
-            return redirect($home);
+        if ($routeName === 'dashboard.admin' && $request->isMethod('get')) {
+            if ($home = self::homeFor($user)) {
+                return redirect($home);
+            }
+            if ($user->isStaff()) {
+                return redirect()->route('staff.dashboard');
+            }
         }
 
         if ($request->expectsJson()) {

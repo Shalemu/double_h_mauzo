@@ -148,6 +148,12 @@ public function detail($shopId, $date)
         $staff = $this->staff;
         $admin = null;
 
+        // A staff account selling from the admin POS (its role has admin-pos.sell):
+        // still recorded as that staff member's sale, so it shows in their sales.
+        if (!$staff && Auth::user()?->isStaff()) {
+            $staff = Auth::user();
+        }
+
         // A distributor out on a trip sells only what they carry (the trip checkout), not shop stock.
         if ($staff && ($trip = \App\Models\Distribution::openFor($staff->id))) {
             return response()->json([

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 
 use App\Models\Role;
+use App\Models\Shops;
 use App\Models\Users;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -87,10 +88,11 @@ class SuperAdminController extends Controller
      */
     public function show(Users $user)
     {
-        $user->load('role', 'shop');
+        $user->load('role', 'shop', 'accessShops');
         $roles = Role::orderBy('name')->get();
+        $shops = Shops::orderBy('name')->get();
 
-        return view('pages.admin.user_show', compact('user', 'roles'));
+        return view('pages.admin.user_show', compact('user', 'roles', 'shops'));
     }
 
     /**
@@ -105,6 +107,10 @@ class SuperAdminController extends Controller
             'role_id'       => 'required|exists:roles,id',
             'profile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'password'      => 'nullable|string|min:6|confirmed',
+            // Shop access: every shop, or only the ones ticked.
+            'shop_access'       => 'nullable|in:selected,all',
+            'access_shop_ids'   => 'nullable|array',
+            'access_shop_ids.*' => 'integer|exists:shops,id',
         ]);
 
         $user->name    = $validated['name'];
@@ -124,6 +130,13 @@ class SuperAdminController extends Controller
         }
 
         $user->save();
+
+        if (!empty($validated['shop_access'])) {
+            $user->syncShopAccess(
+                $validated['shop_access'],
+                $validated['shop_access'] === 'selected' ? ($validated['access_shop_ids'] ?? []) : []
+            );
+        }
 
         return redirect()->route('users.manage.show', $user->id)
             ->with('success', "{$user->name}'s details have been updated.");
