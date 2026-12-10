@@ -10,6 +10,7 @@ use App\Models\PurchaseReturn;
 use App\Models\PurchaseItem;
 use App\Models\PurchaseInvoice;
 use App\Models\Products;
+use App\Services\Inventory\StockLedger;
 use Illuminate\Support\Facades\DB;
 
 class PurchaseReturnController extends Controller
@@ -87,7 +88,17 @@ class PurchaseReturnController extends Controller
             // ======================
             // REMOVE STOCK (goods go back to supplier)
             // ======================
-            $product->decrement('quantity', $request->quantity);
+            $invoiceForReturn = PurchaseInvoice::find($purchaseItem->purchase_invoice_id);
+            StockLedger::during(
+                [
+                    'type'        => 'purchase_return',
+                    'reference'   => 'Returned to supplier · ' . ($invoiceForReturn?->invoice_number ?: '#' . $purchaseItem->purchase_invoice_id),
+                    'source_type' => 'purchase_invoice',
+                    'source_id'   => $purchaseItem->purchase_invoice_id,
+                    'note'        => $request->reason,
+                ],
+                fn () => $product->decrement('quantity', $request->quantity)
+            );
 
             // ======================
             // REDUCE PURCHASE ITEM

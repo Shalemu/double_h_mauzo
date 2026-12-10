@@ -35,6 +35,12 @@ return [
     'staff.manage.destroy'          => 'staff.delete',
     'dashboard.role'                => 'roles.manage',
     'dashboard.roles.*'             => 'roles.manage',
+    'hr.salaries.index'             => 'salaries.view',
+    'hr.salaries.approve'           => 'salaries.approve',
+    'hr.salaries.approve-all'       => 'salaries.approve',
+    'hr.salaries.reject'            => 'salaries.approve',
+    'hr.salaries.cancel'            => 'salaries.approve',
+    'hr.salaries.*'                 => 'salaries.manage',
 
     // Reported issues
     'admin.issues'                  => 'issues.view',
@@ -58,6 +64,7 @@ return [
     'returns.sales.store'           => 'sales-returns.create',
     'sales-returns.store'           => 'sales-returns.create',
     'customers.index'               => 'customers.view',
+    'customers.store'               => 'customers.create',
     'customers.show'                => 'customers.view',
     'customers.recordPayment'       => 'customers.payment',
     'admin.credit'                  => 'credit.view',
@@ -146,6 +153,7 @@ return [
     'stock-transfers.index'         => 'transfers.view',
     'stock-transfers.show'          => 'transfers.view',
     'stock-transfers.*'             => 'transfers.create',
+    'inventory.ledger.*'            => 'inventory.ledger',
     'sms.index'                     => 'sms.view',
     'sms.send'                      => 'sms.send',
     'distributions.index'           => 'distributions.view',
@@ -153,6 +161,16 @@ return [
     'distributions.settle'          => 'distributions.settle',
     'distributions.pay'             => 'distributions.settle',
     'distributions.*'               => 'distributions.create',
+
+    // Accounting
+    'accounting.accounts.index'     => 'accounts.view',
+    'accounting.mapping.*'          => 'accounts.mapping',
+    'accounting.posting.*'          => 'accounts.posting',
+    'accounting.ledger.*'           => 'ledger.view',
+    'accounting.journal.index'      => 'journal.view',
+    'accounting.journal.show'       => 'journal.view',
+    'accounting.journal.*'          => 'journal.create',
+    'accounting.*'                  => 'accounts.manage',
 
     // Settings (settings.index just forwards to the first tab you may open)
     'settings.business*'            => 'settings.business',

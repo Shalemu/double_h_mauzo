@@ -20,7 +20,14 @@ class Expenses extends Model
         'created_by_type',
         'user_id',
         'staff_id',
+        'paid_from_account_id',
     ];
+
+    /** The money account it was paid out of (cash, bank, mobile money...). */
+    public function paidFrom()
+    {
+        return $this->belongsTo(Account::class, 'paid_from_account_id');
+    }
 
     /**
      * The shop this expense belongs to.

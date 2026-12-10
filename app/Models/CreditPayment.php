@@ -14,9 +14,16 @@ class CreditPayment extends Model
         'supplier_id',
         'amount',
         'paid_at',
+        'paid_from_account_id',
     ];
 
     // Relationships
+    /** The money account it was paid out of. */
+    public function paidFrom()
+    {
+        return $this->belongsTo(Account::class, 'paid_from_account_id');
+    }
+
     public function invoice()
     {
         return $this->belongsTo(PurchaseInvoice::class, 'purchase_invoice_id');

@@ -129,6 +129,7 @@
                             @csrf
                             <input type="hidden" name="purchase_invoice_id" value="{{ $invoice->id }}">
                             <input type="number" name="amount" class="form-control form-control-sm" min="1" max="{{ $owed }}" step="any" placeholder="Amount (Tsh)" aria-label="Payment amount" required>
+                            @include('pages.accounting._paid_from', ['purpose' => 'purchase_payment', 'selected' => null, 'compact' => true])
                             <button class="btn btn-sm btn-success text-nowrap"><i class="bi bi-cash"></i> Pay</button>
                         </form>
                     @endif

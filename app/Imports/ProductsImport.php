@@ -49,7 +49,11 @@ class ProductsImport implements ToCollection, WithHeadingRow
         DB::transaction(function () use ($rows) {
             foreach ($rows as $index => $row) {
                 // Row 1 is the heading row, so data starts at row 2.
-                $this->importRow($row->toArray(), $index + 2);
+                // Any stock change from the sheet is recorded as an import.
+                \App\Services\Inventory\StockLedger::during(
+                    ['type' => 'import', 'reference' => 'Excel import · row ' . ($index + 2)],
+                    fn () => $this->importRow($row->toArray(), $index + 2)
+                );
             }
         });
     }

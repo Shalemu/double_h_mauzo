@@ -54,7 +54,7 @@ class AdminOverviewController extends Controller
         $shopId = $this->shopId($request);
         [$from, $to] = $this->range($request);
 
-        $query = Expenses::with('shop', 'user', 'staff')
+        $query = Expenses::with('shop', 'user', 'staff', 'paidFrom')
             ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
             ->whereBetween('created_at', [$from, $to]);
 
@@ -69,7 +69,7 @@ class AdminOverviewController extends Controller
     {
         $shopId = $this->shopId($request);
 
-        $fixedExpenses = FixedExpense::with('shop')
+        $fixedExpenses = FixedExpense::with('shop', 'paidFrom')
             ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
             ->orderBy('shop_id')
             ->orderBy('title')

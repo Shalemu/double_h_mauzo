@@ -6,6 +6,7 @@ use App\Enums\PaymentType;
 use App\Models\CreditPayment;
 use App\Models\Products;
 use App\Models\PurchaseInvoice;
+use App\Services\Accounting\MoneyAccounts;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -23,9 +24,11 @@ class ReceivePurchaseOrder
      * @param array<int, array{quantity: int|float, purchase_price: float, selling_price?: ?float, wholesale_price?: ?float, min_quantity?: ?int, expire_date?: ?string}> $lines
      *        keyed by purchase_items.id
      */
-    public function execute(PurchaseInvoice $order, array $lines, PaymentType $paymentType, float $amountPaid, ?int $receivedBy): PurchaseInvoice
+    public function execute(PurchaseInvoice $order, array $lines, PaymentType $paymentType, float $amountPaid, ?int $receivedBy, $paidFromAccountId = null): PurchaseInvoice
     {
-        return DB::transaction(function () use ($order, $lines, $paymentType, $amountPaid, $receivedBy) {
+        $money = app(MoneyAccounts::class);
+
+        return DB::transaction(function () use ($order, $lines, $paymentType, $amountPaid, $receivedBy, $paidFromAccountId, $money) {
             // Lock so the same order can't be received twice.
             $order = PurchaseInvoice::withOrders()->lockForUpdate()->findOrFail($order->id);
             if (!$order->isPending()) {
@@ -91,7 +94,10 @@ class ReceivePurchaseOrder
                 if ($wholesale !== null) {
                     $product->wholesale_price = $wholesale;
                 }
-                $product->save();
+                \App\Services\Inventory\StockLedger::during(
+                    ['type' => 'purchase', 'reference' => 'Purchase ' . ($order->invoice_number ?: '#' . $order->id), 'source_type' => 'purchase_invoice', 'source_id' => $order->id],
+                    fn () => $product->save()
+                );
             }
 
             if ($received <= 0) {
@@ -100,6 +106,10 @@ class ReceivePurchaseOrder
 
             // Cash is paid in full; credit records the deposit, never more than the total.
             $paid = $paymentType === PaymentType::Cash ? $total : min($total, max(0, $amountPaid));
+
+            // What is paid now comes out of a money account that must hold enough.
+            $account = $paid > 0 ? $money->resolve($paidFromAccountId, 'purchase_payment') : null;
+            $money->ensureEnough($account, $paid);
 
             $order->update([
                 'total_amount' => $total,
@@ -110,6 +120,7 @@ class ReceivePurchaseOrder
                 'received_at' => now(),
                 'received_by' => $receivedBy,
                 'purchased_at' => now(),
+                'paid_from_account_id' => $paymentType === PaymentType::Cash ? $account?->id : null,
             ]);
 
             if ($paymentType === PaymentType::Credit && $paid > 0) {
@@ -118,6 +129,7 @@ class ReceivePurchaseOrder
                     'supplier_id' => $order->supplier_id,
                     'amount' => $paid,
                     'paid_at' => now(),
+                    'paid_from_account_id' => $account?->id,
                 ]);
             }
 

@@ -32,7 +32,9 @@ class CustomerController extends Controller
             ->latest()
             ->get();
 
-        return view('pages.admin.customers.index', compact('customers'));
+        $shops = \App\Models\Shops::orderBy('name')->get(['id', 'name']);
+
+        return view('pages.admin.customers.index', compact('customers', 'shops'));
     }
 
     // Admin: customer detail and purchase/debt history (any shop)
@@ -86,7 +88,10 @@ class CustomerController extends Controller
             // must be supplied explicitly.
             $rules['shop_id'] = 'required|exists:shops,id';
         }
-        $request->validate($rules);
+        $request->validate($rules, [
+            'shop_id.required' => 'Choose the shop the customer belongs to.',
+            'email.unique' => 'Another customer already uses this email.',
+        ]);
 
         $customer = Customer::create([
             'name'          => $request->name,

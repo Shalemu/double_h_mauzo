@@ -6,12 +6,17 @@ use App\Http\Controllers\Controller;
 
 use App\Models\Expenses;
 use App\Models\Shops;
+use App\Services\Accounting\MoneyAccounts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ExpensesController extends Controller
 {
+    public function __construct(private MoneyAccounts $money)
+    {
+    }
 
     public function index($shopId)
     {
@@ -79,9 +84,18 @@ public function details(Request $request, $shopId)
             'amount'  => 'required|numeric|min:0',
             'note'    => 'nullable|string',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'paid_from_account_id' => 'nullable|integer',
         ]);
 
         $shop = Shops::findOrFail($shopId);
+
+        // The money account it is paid from, which must hold enough.
+        try {
+            $account = $this->money->resolve($request->paid_from_account_id, 'expense_payment');
+            $this->money->ensureEnough($account, (float) $request->amount);
+        } catch (ValidationException $e) {
+            return back()->withInput()->with('error', collect($e->errors())->flatten()->first());
+        }
 
         // Handle receipt upload
         $receiptPath = $request->hasFile('receipt')
@@ -101,6 +115,7 @@ public function details(Request $request, $shopId)
             'receipt'  => $receiptPath,
             'staff_id' => $staffId,
             'user_id'  => $userId,
+            'paid_from_account_id' => $account?->id,
         ]);
 
         return back()
@@ -130,7 +145,17 @@ public function details(Request $request, $shopId)
             'amount'  => 'required|numeric|min:0',
             'note'    => 'nullable|string',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'paid_from_account_id' => 'nullable|integer',
         ]);
+
+        // Only the difference has to be in the account: what this expense
+        // already took from it is counted back first.
+        try {
+            $account = $this->money->resolve($request->paid_from_account_id ?? $expense->paid_from_account_id, 'expense_payment');
+            $this->money->ensureEnough($account, (float) $request->amount, 'expense', $expense->id);
+        } catch (ValidationException $e) {
+            return back()->withInput()->with('error', collect($e->errors())->flatten()->first());
+        }
 
         // Replace receipt if a new file uploaded
         if ($request->hasFile('receipt')) {
@@ -145,6 +170,7 @@ public function details(Request $request, $shopId)
             'amount'  => $request->amount,
             'note'    => $request->note,
             'receipt' => $expense->receipt,
+            'paid_from_account_id' => $account?->id,
         ]);
 
         return back()

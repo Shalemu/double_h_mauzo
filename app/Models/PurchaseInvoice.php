@@ -32,6 +32,7 @@ class PurchaseInvoice extends Model
         'received_at',
         'received_by',
         'purchased_at',
+        'paid_from_account_id', // a cash purchase: the money account it was paid out of
     ];
 
     protected $casts = [
@@ -92,5 +93,10 @@ class PurchaseInvoice extends Model
     public function receivedBy()
     {
         return $this->belongsTo(Users::class, 'received_by');
+    }
+
+    public function paidFrom()
+    {
+        return $this->belongsTo(Account::class, 'paid_from_account_id');
     }
 }

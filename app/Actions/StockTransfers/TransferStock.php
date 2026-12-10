@@ -39,8 +39,16 @@ class TransferStock
 
                 $target = $this->findOrCreateTarget($source, $data->toShopId);
 
-                $source->decrement('quantity', $line['quantity']);
-                $target->increment('quantity', $line['quantity']);
+                $from = $source->shop?->name ?? 'shop #' . $data->fromShopId;
+                $to = $target->shop?->name ?? 'shop #' . $data->toShopId;
+                \App\Services\Inventory\StockLedger::during(
+                    ['type' => 'transfer', 'reference' => 'Transfer #' . $transfer->id . ' to ' . $to, 'source_type' => 'stock_transfer', 'source_id' => $transfer->id],
+                    fn () => $source->decrement('quantity', $line['quantity'])
+                );
+                \App\Services\Inventory\StockLedger::during(
+                    ['type' => 'transfer', 'reference' => 'Transfer #' . $transfer->id . ' from ' . $from, 'source_type' => 'stock_transfer', 'source_id' => $transfer->id],
+                    fn () => $target->increment('quantity', $line['quantity'])
+                );
 
                 $transfer->items()->create([
                     'from_product_id' => $source->id,

@@ -55,7 +55,10 @@ class SettleDistribution
                 }
 
                 if ($returned > 0) {
-                    $product->increment('quantity', $returned);
+                    \App\Services\Inventory\StockLedger::during(
+                        ['type' => 'trip', 'reference' => 'Trip #' . $distribution->id . ' returned', 'source_type' => 'distribution', 'source_id' => $distribution->id],
+                        fn () => $product->increment('quantity', $returned)
+                    );
                 }
                 $item->update(['quantity_returned' => $returned, 'price' => $price]);
 

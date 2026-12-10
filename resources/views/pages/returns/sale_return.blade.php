@@ -36,9 +36,9 @@
                                         @php
                                             $already = (int) ($returned[$item->id] ?? 0);
                                             $left = (int) $item->quantity;
-                                            $unit = $item->price - ((float) $item->discount / max($left, 1));
+                                            $unit = $units[$item->id] ?? 0; // price paid, after item and bill discounts
                                         @endphp
-                                        <tr class="return-line" data-unit="{{ round($unit, 2) }}">
+                                        <tr class="return-line" data-unit="{{ $unit }}">
                                             <td class="text-start">
                                                 {{ $item->product->name ?? 'Deleted product' }}
                                                 <div class="small text-muted">{{ ucfirst($item->sale_type ?? 'retail') }} · Tsh {{ $money($item->price) }} each</div>

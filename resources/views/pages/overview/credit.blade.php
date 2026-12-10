@@ -88,6 +88,7 @@
                                             <input type="number" name="amount" class="form-control form-control-sm" min="1" step="0.01"
                                                    max="{{ $invoice->remaining_amount }}" placeholder="Amount" required
                                                    aria-label="Payment amount for {{ $invoice->invoice_number }}">
+                                            @include('pages.accounting._paid_from', ['purpose' => 'purchase_payment', 'selected' => null, 'compact' => true])
                                             <button class="btn btn-sm btn-success">Pay</button>
                                         </form>
                                     </td>

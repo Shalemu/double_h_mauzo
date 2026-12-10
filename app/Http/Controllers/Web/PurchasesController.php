@@ -477,6 +477,7 @@ class PurchasesController extends Controller
         $request->validate([
             'payment_type' => 'required|in:cash,credit',
             'amount_paid' => 'nullable|numeric|min:0',
+            'paid_from_account_id' => 'nullable|integer',
             'lines' => 'required|array',
             'lines.*.quantity' => 'required|integer|min:0',
             'lines.*.purchase_price' => 'required|numeric|min:0',
@@ -497,6 +498,7 @@ class PurchasesController extends Controller
                 PaymentType::from($request->payment_type),
                 (float) $request->input('amount_paid', 0),
                 auth()->id(),
+                $request->input('paid_from_account_id'),
             );
         } catch (\Illuminate\Validation\ValidationException $e) {
             return back()->withInput()->with('error', $e->validator->errors()->first());
@@ -549,10 +551,11 @@ class PurchasesController extends Controller
         $request->validate([
             'purchase_invoice_id' => 'required|exists:purchase_invoices,id',
             'amount' => 'required|numeric|min:1',
+            'paid_from_account_id' => 'nullable|integer',
         ]);
 
         try {
-            $payCredit->execute(PurchaseInvoice::findOrFail($request->purchase_invoice_id), (float) $request->amount);
+            $payCredit->execute(PurchaseInvoice::findOrFail($request->purchase_invoice_id), (float) $request->amount, $request->input('paid_from_account_id'));
         } catch (\Illuminate\Validation\ValidationException $e) {
             return back()->with('error', $e->validator->errors()->first());
         }
