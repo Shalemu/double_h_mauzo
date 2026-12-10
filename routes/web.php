@@ -246,6 +246,21 @@ Route::middleware(['web', 'auth', 'panel.permission', 'shop.scope'])->group(func
             Route::delete('/{id}', [StaffController::class, 'destroy'])->name('destroy');
         });
 
+    // Human Resource — staff salaries: entered, approved (posted to the ledger), cancelled
+    Route::prefix('dashboard/admin/salaries')->name('hr.salaries.')->middleware('admin')
+        ->controller(\App\Http\Controllers\Web\SalaryPaymentController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::post('/prepare', 'prepare')->name('prepare');
+            Route::post('/{salary}/approve', 'approve')->name('approve')->whereNumber('salary');
+            Route::post('/approve-all', 'approveAll')->name('approve-all');
+            Route::post('/{salary}/reject', 'reject')->name('reject')->whereNumber('salary');
+            Route::post('/{salary}/cancel', 'cancel')->name('cancel')->whereNumber('salary');
+            Route::delete('/{salary}', 'destroy')->name('destroy')->whereNumber('salary');
+        });
+
     /*
     |--------------------------------------------------------------------------
     | Super Admin: User Approval & Role Management
@@ -454,6 +469,7 @@ Route::prefix('purchases')->name('purchases.')->group(function () {
     */
     Route::prefix('customers')->name('customers.')->group(function () {
         Route::get('/', [CustomerController::class, 'adminIndex'])->name('index');
+        Route::post('/', [CustomerController::class, 'store'])->name('store');
         Route::get('/{customer}', [CustomerController::class, 'adminShow'])->name('show');
         Route::post('/{customer}/record-payment', [CustomerController::class, 'recordPayment'])->name('recordPayment');
     });
@@ -546,6 +562,9 @@ Route::prefix('purchases')->name('purchases.')->group(function () {
         Route::get('/stock-transfers/product-search', [StockTransferController::class, 'productSearch'])->name('stock-transfers.productSearch');
         Route::get('/stock-transfers/{transfer}', [StockTransferController::class, 'show'])->name('stock-transfers.show');
 
+        // Inventory ledger: every stock movement, and each product's stock card
+        Route::get('/inventory-ledger', [\App\Http\Controllers\Web\InventoryLedgerController::class, 'index'])->name('inventory.ledger.index');
+
         // SMS to customers / staff (Mobishastra)
         Route::get('/sms', [SmsController::class, 'index'])->name('sms.index');
         Route::post('/sms', [SmsController::class, 'send'])->name('sms.send');
@@ -559,6 +578,68 @@ Route::prefix('purchases')->name('purchases.')->group(function () {
         Route::post('/distributions/{distribution}/settle', [DistributionController::class, 'settle'])->name('distributions.settle');
         Route::post('/distributions/{distribution}/payments', [DistributionController::class, 'pay'])->name('distributions.pay');
     });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Accounting — Chart of Accounts
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('dashboard/accounting')->name('accounting.')->middleware('admin')
+        ->controller(\App\Http\Controllers\Web\ChartOfAccountController::class)
+        ->group(function () {
+            Route::get('/chart-of-accounts', 'index')->name('accounts.index');
+            Route::get('/accounts/create', 'createAccount')->name('accounts.create');
+            Route::post('/accounts', 'storeAccount')->name('accounts.store');
+            Route::get('/accounts/{account}/edit', 'editAccount')->name('accounts.edit');
+            Route::put('/accounts/{account}', 'updateAccount')->name('accounts.update');
+            Route::delete('/accounts/{account}', 'destroyAccount')->name('accounts.destroy');
+
+            Route::get('/categories/create', 'createCategory')->name('categories.create');
+            Route::post('/categories', 'storeCategory')->name('categories.store');
+            Route::get('/categories/{category}/edit', 'editCategory')->name('categories.edit');
+            Route::put('/categories/{category}', 'updateCategory')->name('categories.update');
+            Route::delete('/categories/{category}', 'destroyCategory')->name('categories.destroy');
+        });
+
+    // Accounting — which account the automatic postings use for each item
+    Route::prefix('dashboard/accounting/mapping')->name('accounting.mapping.')->middleware('admin')
+        ->controller(\App\Http\Controllers\Web\AccountMappingController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::put('/', 'update')->name('update');
+            Route::post('/suggested', 'applySuggested')->name('suggested');
+        });
+
+    // Accounting — automatic posting to the ledger: on/off, go-live date, sources
+    Route::prefix('dashboard/accounting/posting')->name('accounting.posting.')->middleware('admin')
+        ->controller(\App\Http\Controllers\Web\PostingSettingsController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::put('/', 'update')->name('update');
+            Route::post('/post-existing', 'postExisting')->name('post-existing');
+            Route::post('/start-fresh', 'startFresh')->name('start-fresh');
+        });
+
+    // Accounting — one account's movements with running balance
+    Route::get('dashboard/accounting/ledger', [\App\Http\Controllers\Web\AccountLedgerController::class, 'index'])
+        ->middleware('admin')->name('accounting.ledger.index');
+    Route::get('dashboard/accounting/trial-balance', [\App\Http\Controllers\Web\AccountLedgerController::class, 'trialBalance'])
+        ->middleware('admin')->name('accounting.ledger.trial-balance');
+    Route::get('dashboard/accounting/profit-and-loss', [\App\Http\Controllers\Web\AccountLedgerController::class, 'profitAndLoss'])
+        ->middleware('admin')->name('accounting.ledger.profit-loss');
+    Route::get('dashboard/accounting/balance-sheet', [\App\Http\Controllers\Web\AccountLedgerController::class, 'balanceSheet'])
+        ->middleware('admin')->name('accounting.ledger.balance-sheet');
+
+    // Accounting — the general ledger: list, manual entries, reversing
+    Route::prefix('dashboard/accounting/journal')->name('accounting.journal.')->middleware('admin')
+        ->controller(\App\Http\Controllers\Web\JournalEntryController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{entry}', 'show')->name('show')->whereNumber('entry');
+            Route::post('/{entry}/reverse', 'reverse')->name('reverse')->whereNumber('entry');
+        });
 
 Route::prefix('dashboard/admin')->name('admin.')->middleware('admin')->group(function() {
     Route::get('/shops/{shop}/orders', [ShopsController::class, 'orders'])->name('shops.orders');

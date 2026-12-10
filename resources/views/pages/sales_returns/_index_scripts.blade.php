@@ -71,7 +71,7 @@ document.addEventListener('click', function (e) {
                 if (qty > maxQty) qty = maxQty;
 
                 qtyInput.value = qty;
-                amountInput.value = qty * unitPrice;
+                amountInput.value = (qty * unitPrice).toFixed(2);
             });
         },
 

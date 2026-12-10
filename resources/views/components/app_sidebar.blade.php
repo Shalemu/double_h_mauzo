@@ -185,7 +185,7 @@
                     $sectionFor = ['Sales' => 'Sales', 'Stock' => 'Inventory', 'Other' => 'Administration'];
 
                     foreach ($staffItems->reject($isPos) as $item) {
-                        $title = $sectionFor[$item['section']] ?? 'Administration';
+                        $title = $item['merge_into'] ?? $sectionFor[$item['section']] ?? 'Administration';
                         $index = $adminSections->search(fn ($section) => ($section['title'] ?? null) === $title);
                         if ($index === false) {
                             $adminSections->push(['title' => $title, 'items' => collect()]);

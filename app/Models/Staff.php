@@ -122,6 +122,19 @@ class Staff extends Users
         return $this->first_name . ' ' . $this->last_name;
     }
 
+    /**
+     * What to show next to the name in lists: the shop for someone who works
+     * in one shop, the position (role) for someone over several or all shops,
+     * e.g. a supervisor. Load role, shop and accessShops(Count) first.
+     */
+    public function workplaceLabel(): string
+    {
+        $position = $this->role ? ucwords($this->role->name) : 'Staff';
+        $shopCount = $this->access_shops_count ?? $this->accessShops->count();
+
+        return $this->all_shops || $shopCount > 1 ? $position : ($this->shop?->name ?? $position);
+    }
+
     private static function freeUsername(?string $phone): string
     {
         foreach ([$phone, 'staff_' . $phone] as $candidate) {

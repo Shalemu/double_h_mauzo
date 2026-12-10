@@ -148,6 +148,8 @@
                             required>
                     </div>
 
+                    @include('pages.accounting._paid_from', ['purpose' => 'expense_payment', 'selected' => null])
+
                     <div class="mb-3">
                         <label class="form-label">Note</label>
 

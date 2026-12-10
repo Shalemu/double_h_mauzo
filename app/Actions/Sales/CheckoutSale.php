@@ -10,6 +10,7 @@ use App\Models\Products;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Shops;
+use App\Services\Inventory\StockLedger;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -126,7 +127,10 @@ class CheckoutSale
                 if ($tripLine) {
                     $tripLine->increment('quantity_recorded', $item->quantity);
                 } else {
-                    $product->decrement('quantity', $item->quantity);
+                    StockLedger::during(
+                        ['type' => 'sale', 'reference' => 'Sale #' . $sale->id, 'source_type' => 'sale', 'source_id' => $sale->id],
+                        fn () => $product->decrement('quantity', $item->quantity)
+                    );
                 }
 
                 SaleItem::create([

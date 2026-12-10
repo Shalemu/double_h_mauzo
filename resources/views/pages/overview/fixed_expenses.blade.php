@@ -21,7 +21,7 @@
             <div class="table-responsive">
                 <table class="table table-bordered align-middle text-center mb-0">
                     <thead class="table-light">
-                        <tr><th>Shop</th><th class="text-start">Title</th><th>Amount (Tsh)</th><th>Note</th><th>Added</th><th style="width:110px"></th></tr>
+                        <tr><th>Shop</th><th class="text-start">Title</th><th>Amount (Tsh)</th><th>Paid from</th><th>Note</th><th>Added</th><th style="width:110px"></th></tr>
                     </thead>
                     <tbody>
                         @forelse($fixedExpenses as $expense)
@@ -29,6 +29,7 @@
                                 <td>{{ $expense->shop->name ?? '—' }}</td>
                                 <td class="text-start">{{ $expense->title }}</td>
                                 <td>{{ number_format($expense->amount, 2) }}</td>
+                                <td>{{ $expense->paidFrom?->name ?? '—' }}</td>
                                 <td>{{ $expense->note ?: '—' }}</td>
                                 <td>{{ $expense->created_at->format('d M Y') }}</td>
                                 <td class="text-nowrap">
@@ -41,7 +42,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="text-muted py-4">No fixed expenses recorded.</td></tr>
+                            <tr><td colspan="7" class="text-muted py-4">No fixed expenses recorded.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -52,7 +53,7 @@
 
 @foreach($fixedExpenses as $expense)
     <div class="modal fade" id="editFixed{{ $expense->id }}" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
             <form class="modal-content" method="POST" action="{{ route('fixed-expenses.update', $expense->id) }}">
                 @csrf
                 @method('PUT')
@@ -61,9 +62,12 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="mb-3"><label class="form-label">Title</label><input type="text" name="title" class="form-control" value="{{ $expense->title }}" required></div>
-                    <div class="mb-3"><label class="form-label">Amount (Tsh)</label><input type="number" name="amount" class="form-control" min="0" step="0.01" value="{{ $expense->amount }}" required></div>
-                    <div class="mb-3"><label class="form-label">Note</label><textarea name="note" class="form-control" rows="2">{{ $expense->note }}</textarea></div>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">Title</label><input type="text" name="title" class="form-control" value="{{ $expense->title }}" required></div>
+                        <div class="col-md-6"><label class="form-label">Amount (Tsh)</label><input type="number" name="amount" class="form-control" min="0" step="0.01" value="{{ $expense->amount }}" required></div>
+                        @include('pages.accounting._paid_from', ['purpose' => 'expense_payment', 'selected' => $expense->paid_from_account_id, 'class' => 'col-md-6'])
+                        <div class="col-md-6"><label class="form-label">Note</label><input type="text" name="note" class="form-control" value="{{ $expense->note }}" placeholder="Optional"></div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -79,5 +83,6 @@
     'heading' => 'Add fixed expense',
     'routeName' => 'fixed-expenses.store',
     'withReceipt' => false,
+    'withPaidFrom' => true,
 ])
 @endsection

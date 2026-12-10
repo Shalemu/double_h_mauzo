@@ -10,6 +10,7 @@ use App\Models\SaleReturn;
 use App\Models\SaleItem;
 use App\Models\Products;
 use App\Models\Sale;
+use App\Services\Inventory\StockLedger;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -72,15 +73,20 @@ public function store(Request $request)
 
     try {
 
-        $saleItem = SaleItem::findOrFail($request->sale_id);
+        $saleItem = SaleItem::lockForUpdate()->findOrFail($request->sale_id);
         $product  = Products::findOrFail($request->product_id);
+        $sale     = Sale::whereKey($saleItem->sale_id)->lockForUpdate()->firstOrFail();
 
-     
         if ($request->quantity > $saleItem->quantity) {
+            DB::rollBack();
             return response()->json([
                 'message' => 'Return quantity exceeds sold quantity'
             ], 422);
         }
+
+        // Refund what the customer actually paid for these units (after the
+        // item and bill discounts), not the list price the popup shows.
+        $amount = round(($sale->refundUnitPrices()[$saleItem->id] ?? 0) * $request->quantity, 2);
 
         // ======================
         // CREATE RETURN
@@ -94,7 +100,7 @@ public function store(Request $request)
             'processed_by'  => auth()->guard('web')->id(),
 
             'quantity'      => $request->quantity,
-            'amount'        => $request->amount,
+            'amount'        => $amount,
             'sale_type'     => $request->sale_type,
             'reason'        => $request->reason,
             'returned_at'   => now(),
@@ -103,7 +109,10 @@ public function store(Request $request)
         // ======================
         // RESTOCK PRODUCT
         // ======================
-        $product->increment('quantity', $request->quantity);
+        StockLedger::during(
+            ['type' => 'sale_return', 'reference' => 'Return on sale #' . $sale->id, 'source_type' => 'sale', 'source_id' => $sale->id, 'note' => $request->reason],
+            fn () => $product->increment('quantity', $request->quantity)
+        );
 
         // ======================
         // REDUCE SALE ITEM
@@ -115,18 +124,20 @@ public function store(Request $request)
         // ======================
         // Sale::total is a frozen snapshot taken at checkout, not derived from
         // items live - reports read this column directly, so it must be
-        // adjusted here or returns never show up in sales totals. Floor at 0
-        // so a bill_discount that no longer has anything to apply to (e.g. a
-        // full return) can't push the total negative.
-        $sale = $saleItem->sale;
-        $sale->update(['total' => max(0, $sale->total - $request->amount)]);
+        // adjusted here or returns never show up in sales totals. Any unpaid
+        // balance is reduced first; a refund above what is left is refused.
+        $sale->applyRefund($amount);
 
         DB::commit();
 
         return response()->json([
-            'message' => 'Sale returned successfully'
+            'message' => 'Sale returned successfully. Refund: Tsh ' . number_format($amount, 2)
         ]);
 
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        DB::rollBack();
+
+        return response()->json(['message' => collect($e->errors())->flatten()->first()], 422);
     } catch (\Throwable $e) {
         DB::rollBack();
 
@@ -167,6 +178,7 @@ public function store(Request $request)
 
         foreach ($sales as $sale) {
             $staffName = $sale->staff->full_name ?? 'Unknown';
+            $units = $sale->refundUnitPrices();
 
             foreach ($sale->items as $item) {
                 if ($item->quantity <= 0) {
@@ -179,6 +191,7 @@ public function store(Request $request)
                     'product' => $item->product->name,
                     'quantity' => $item->quantity,
                     'revenue' => $item->price * $item->quantity,
+                    'refund_unit' => $units[$item->id] ?? 0, // price paid per unit, after discounts
                     'staff' => $staffName,
                     'sale_type' => $item->sale_type ?? 'retail',
                 ];

@@ -93,6 +93,8 @@
                     <input type="number" class="form-control" name="amount" min="0" step="0.01" required>
                 </div>
 
+                @include('pages.accounting._paid_from', ['purpose' => 'expense_payment'])
+
                 <div class="mb-3">
                     <label class="form-label">Note</label>
                     <textarea class="form-control" name="note"></textarea>

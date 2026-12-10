@@ -21,7 +21,7 @@
             <div class="table-responsive">
                 <table class="table table-bordered align-middle text-center mb-0">
                     <thead class="table-light">
-                        <tr><th>Date</th><th>Shop</th><th class="text-start">Title</th><th>Amount (Tsh)</th><th>Note</th><th>Receipt</th><th>Recorded by</th><th></th></tr>
+                        <tr><th>Date</th><th>Shop</th><th class="text-start">Title</th><th>Amount (Tsh)</th><th>Paid from</th><th>Note</th><th>Receipt</th><th>Recorded by</th><th></th></tr>
                     </thead>
                     <tbody>
                         @forelse($expenses as $expense)
@@ -30,6 +30,7 @@
                                 <td>{{ $expense->shop->name ?? '—' }}</td>
                                 <td class="text-start">{{ $expense->title }}</td>
                                 <td>{{ number_format($expense->amount, 2) }}</td>
+                                <td>{{ $expense->paidFrom?->name ?? '—' }}</td>
                                 <td>{{ $expense->note ?: '—' }}</td>
                                 <td>
                                     @if($expense->receipt)
@@ -48,7 +49,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="text-muted py-4">No expenses in this period.</td></tr>
+                            <tr><td colspan="9" class="text-muted py-4">No expenses in this period.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -63,5 +64,6 @@
     'heading' => 'Add expense',
     'routeName' => 'expenses.store',
     'withReceipt' => true,
+    'withPaidFrom' => true,
 ])
 @endsection

@@ -51,7 +51,10 @@ class IssueDistribution
                     ]);
                 }
 
-                $product->decrement('quantity', $line['quantity']);
+                \App\Services\Inventory\StockLedger::during(
+                    ['type' => 'trip', 'reference' => 'Trip #' . $distribution->id . ' issued', 'source_type' => 'distribution', 'source_id' => $distribution->id],
+                    fn () => $product->decrement('quantity', $line['quantity'])
+                );
 
                 $distribution->items()->create([
                     'product_id' => $product->id,

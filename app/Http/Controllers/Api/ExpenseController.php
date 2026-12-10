@@ -85,7 +85,14 @@ class ExpenseController extends Controller
             'amount'  => 'required|numeric|min:0.01',
             'note'    => 'nullable|string|max:1000',
             'receipt' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'paid_from_account_id' => 'nullable|integer',
         ]);
+
+        // The money account it is paid from (default: the mapped one), which
+        // must hold enough. 422 { message, errors.paid_from_account_id } otherwise.
+        $money = app(\App\Services\Accounting\MoneyAccounts::class);
+        $account = $money->resolve($data['paid_from_account_id'] ?? null, 'expense_payment');
+        $money->ensureEnough($account, (float) $data['amount']);
 
         $expense = new Expenses([
             'shop_id'  => $shopId,
@@ -97,6 +104,7 @@ class ExpenseController extends Controller
                 : null,
             'staff_id' => $user->isStaff() ? $user->id : null,
             'user_id'  => $user->isStaff() ? null : $user->id,
+            'paid_from_account_id' => $account?->id,
         ]);
         // Not in $fillable on purpose: only the API sets it.
         $expense->client_reference = $data['client_reference'] ?? null;

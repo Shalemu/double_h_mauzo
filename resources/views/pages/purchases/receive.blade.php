@@ -135,6 +135,8 @@
                                value="{{ old('amount_paid', (float) $invoice->amount_paid ?: '') }}">
                         <small class="text-danger" id="owedNote"></small>
                     </div>
+                    {{-- The cash payment, or the deposit, comes out of this account. --}}
+                    @include('pages.accounting._paid_from', ['purpose' => 'purchase_payment', 'class' => 'col-md-4', 'selected' => null])
                 </div>
             </div>
         </div>

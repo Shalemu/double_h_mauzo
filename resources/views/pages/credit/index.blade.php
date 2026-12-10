@@ -181,6 +181,8 @@ use Carbon\Carbon;
                         <input type="number" name="amount" class="form-control" required min="1">
                     </div>
 
+                    @include('pages.accounting._paid_from', ['purpose' => 'purchase_payment', 'selected' => null])
+
                 </div>
 
                 <div class="modal-footer border-0 pt-0">

@@ -10,6 +10,7 @@ use App\Models\PurchaseReturn;
 use App\Models\Sale;
 use App\Models\SaleReturn;
 use App\Models\Shops;
+use App\Services\Inventory\StockLedger;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -143,8 +144,9 @@ class ReturnsController extends Controller
         $returned = SaleReturn::whereIn('sale_id', $sale->items->pluck('id'))
             ->groupBy('sale_id')->selectRaw('sale_id, sum(quantity) as qty')->pluck('qty', 'sale_id');
         $reasons = self::SALE_RETURN_REASONS;
+        $units = $sale->refundUnitPrices();
 
-        return view('pages.returns.sale_return', compact('sale', 'returned', 'reasons'));
+        return view('pages.returns.sale_return', compact('sale', 'returned', 'reasons', 'units'));
     }
 
     /**
@@ -170,7 +172,9 @@ class ReturnsController extends Controller
         $reason = $data['reason'] . (!empty($data['note']) ? ': ' . $data['note'] : '');
 
         DB::transaction(function () use ($sale, $lines, $reason) {
+            Sale::whereKey($sale->id)->lockForUpdate()->first();
             $items = $sale->items()->whereIn('id', $lines->keys())->lockForUpdate()->get()->keyBy('id');
+            $units = $sale->refundUnitPrices();
             $refundTotal = 0;
 
             foreach ($lines as $itemId => $line) {
@@ -182,8 +186,7 @@ class ReturnsController extends Controller
                     ]);
                 }
 
-                $unit = $item->price - ((float) $item->discount / max($item->quantity, 1));
-                $amount = isset($line['amount']) && $line['amount'] !== '' ? (float) $line['amount'] : round($unit * $qty, 2);
+                $amount = isset($line['amount']) && $line['amount'] !== '' ? (float) $line['amount'] : round(($units[$item->id] ?? 0) * $qty, 2);
 
                 SaleReturn::create([
                     'sale_id'      => $item->id,
@@ -197,16 +200,21 @@ class ReturnsController extends Controller
                     'returned_at'  => now(),
                 ]);
 
-                Products::whereKey($item->product_id)->increment('quantity', $qty);
+                // Through the model, so the stock ledger records the return.
+                $returnedProduct = Products::lockForUpdate()->find($item->product_id);
+                if ($returnedProduct) {
+                    StockLedger::during(
+                        ['type' => 'sale_return', 'reference' => 'Return on sale #' . $sale->id, 'source_type' => 'sale', 'source_id' => $sale->id, 'note' => $reason],
+                        fn () => $returnedProduct->increment('quantity', $qty)
+                    );
+                }
                 $item->decrement('quantity', $qty);
                 $refundTotal += $amount;
             }
 
-            // Sale::total is a frozen snapshot that reports read directly.
-            $sale->total = max(0, $sale->total - $refundTotal);
-            // A returned item shouldn't stay on the customer's tab.
-            $sale->remaining_amount = max(0, (float) $sale->remaining_amount - $refundTotal);
-            $sale->save();
+            // Sale::total is a frozen snapshot that reports read directly; the
+            // unpaid balance is reduced first. Refuses refunding more than is left.
+            $sale->refresh()->applyRefund($refundTotal);
         });
 
         return redirect()->route('returns.sales', ['tab' => 'history'])
@@ -323,7 +331,10 @@ class ReturnsController extends Controller
                 ]);
 
                 // Goods leave the shop and go back to the supplier.
-                $product->decrement('quantity', $qty);
+                StockLedger::during(
+                    ['type' => 'purchase_return', 'reference' => 'Returned to supplier · ' . ($invoice->invoice_number ?: '#' . $invoice->id), 'source_type' => 'purchase_invoice', 'source_id' => $invoice->id, 'note' => $reason],
+                    fn () => $product->decrement('quantity', $qty)
+                );
                 $item->decrement('quantity', $qty);
                 $creditTotal += $amount;
             }

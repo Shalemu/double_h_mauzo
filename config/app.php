@@ -64,7 +64,10 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // Tanzania (UTC+3). Times are stored and compared in this zone, so "today"
+    // and month boundaries follow the shop's clock. Data written before
+    // 2026-12-10 was moved from UTC by the 2026_12_10_100000 migration.
+    'timezone' => env('APP_TIMEZONE', 'Africa/Dar_es_Salaam'),
 
     /*
     |--------------------------------------------------------------------------

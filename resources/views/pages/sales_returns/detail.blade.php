@@ -41,7 +41,7 @@
                                     data-product-id="{{ $row['product_id'] ?? '' }}"
                                     data-product-name="{{ $row['product'] }}"
                                     data-quantity="{{ $row['quantity'] }}"
-                                    data-price="{{ $row['quantity'] > 0 ? $row['revenue'] / $row['quantity'] : 0 }}"
+                                    data-price="{{ $row['refund_unit'] }}"
                                     data-sale-type="{{ strtolower($row['sale_type'] ?? 'retail') }}">
                                     Return
                                 </button>

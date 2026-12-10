@@ -38,6 +38,9 @@ return [
         'staff.edit'               => 'Edit Staff',
         'staff.delete'             => 'Delete Staff',
         'roles.manage'             => 'Manage Roles & Permissions',
+        'salaries.view'            => 'View Salary Payments',
+        'salaries.manage'          => 'Enter & Delete Salary Payments',
+        'salaries.approve'         => 'Approve, Reject & Cancel Salary Payments (posts to the ledger)',
     ],
     'Reported Issues' => [
         'issues.view'              => 'List Issues',
@@ -56,6 +59,7 @@ return [
     ],
     'Credit & Customers' => [
         'customers.view'           => 'List Customers',
+        'customers.create'         => 'Add Customers',
         'customers.payment'        => 'Record Customer Payment',
         'credit.view'              => 'View Credit (Customers & Suppliers)',
         'credit.supplier-pay'      => 'Pay Supplier Credit',
@@ -118,6 +122,9 @@ return [
         'transfers.view'           => 'List Stock Transfers',
         'transfers.create'         => 'Transfer Stock',
     ],
+    'Inventory Ledger' => [
+        'inventory.ledger'         => 'View Inventory Ledger (stock movements)',
+    ],
     'Distribution' => [
         'distributions.view'       => 'List Distributions',
         'distributions.create'     => 'Issue Stock to Distributor',
@@ -126,6 +133,23 @@ return [
     'SMS' => [
         'sms.view'                 => 'View SMS & History',
         'sms.send'                 => 'Send SMS',
+    ],
+    'Chart of Accounts' => [
+        'accounts.view'            => 'View Chart of Accounts',
+        'accounts.manage'          => 'Create / Edit / Delete Accounts & Categories',
+    ],
+    'Account Mapping' => [
+        'accounts.mapping'         => 'View & Change Account Mapping',
+    ],
+    'Journal Entries' => [
+        'journal.view'             => 'View Journal Entries',
+        'journal.create'           => 'Post & Reverse Manual Journal Entries',
+    ],
+    'Account Ledger' => [
+        'ledger.view'              => 'View Account Ledger & Financial Reports (Trial Balance, Profit & Loss, Balance Sheet)',
+    ],
+    'Posting Settings' => [
+        'accounts.posting'         => 'View & Change Posting Settings, Post Records to the Ledger',
     ],
     'Settings' => [
         'settings.business'        => 'Edit Business Profile',
