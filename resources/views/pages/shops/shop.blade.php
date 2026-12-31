@@ -1,5 +1,6 @@
 @php
 $shops = $shops ?? collect();
+$shopOptions = $shopOptions ?? $shops;
 $totalCapital = 0;
 @endphp
 
@@ -66,10 +67,6 @@ $totalCapital = 0;
                         </div>
                     @endif
 
-                    @php
-                        $activeShop = session('active_shop_id') ? $shops->firstWhere('id', (int) session('active_shop_id')) : null;
-                    @endphp
-
                     <!-- Active Shop Switcher -->
                     <div class="alert {{ $activeShop ? 'active-shop-banner' : 'alert-secondary' }} d-flex justify-content-between align-items-center flex-wrap gap-2 rounded-3">
                         <div>
@@ -84,7 +81,7 @@ $totalCapital = 0;
                                 @csrf
                                 <select name="shop_id" class="form-select form-select-sm" onchange="this.form.submit()" style="min-width:200px;">
                                     <option value="">-- Set active shop --</option>
-                                    @foreach($shops as $s)
+                                    @foreach($shopOptions as $s)
                                         <option value="{{ $s->id }}" {{ $activeShop && $activeShop->id === $s->id ? 'selected' : '' }}>
                                             {{ $s->name }}{{ $s->isSuspended() ? ' (Suspended)' : '' }}
                                         </option>
@@ -291,7 +288,7 @@ $totalCapital = 0;
                                 @endforelse
 
                                 <tr class="table-success fw-bold">
-                                    <td colspan="3">Total</td>
+                                    <td colspan="3">Page total</td>
                                     <td>{{ number_format($totalStock, 2) }}</td>
                                     <td></td>
                                     <td>{{ number_format($totalCapital, 2) }}</td>
@@ -302,6 +299,12 @@ $totalCapital = 0;
                             </tbody>
                         </table>
                         </div>
+                        @if(method_exists($shops, 'links'))
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                                <small class="text-muted">Showing {{ $shops->firstItem() ?? 0 }}–{{ $shops->lastItem() ?? 0 }} of {{ $shops->total() }} shops</small>
+                                {{ $shops->links('pagination::bootstrap-5') }}
+                            </div>
+                        @endif
                     </div>
 
                 </div>

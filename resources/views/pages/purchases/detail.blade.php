@@ -39,8 +39,13 @@
     </tbody>
 </table>
 </div>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <small class="text-muted">Showing {{ $invoices->firstItem() ?? 0 }}–{{ $invoices->lastItem() ?? 0 }} of {{ $invoices->total() }} invoices</small>
+    {{ $invoices->links('pagination::bootstrap-5') }}
+</div>
 
 <h6>Items purchased on {{ $date }}</h6>
+<div class="table-responsive">
 <table class="table table-sm table-bordered text-center">
     <thead>
         <tr>
@@ -56,10 +61,10 @@
         </tr>
     </thead>
     <tbody>
-        @foreach($purchases as $index => $p)
+        @forelse($purchases as $index => $p)
         <tr>
             {{-- SN --}}
-            <td>{{ $index + 1 }}</td>
+            <td>{{ $purchases->firstItem() + $index }}</td>
 
             {{-- Product name (check if product exists) --}}
             <td>{{ $p->product?->name ?? '-' }}</td>
@@ -91,6 +96,13 @@
             {{-- Total --}}
             <td>{{ number_format(($p->quantity ?? 0) * ($p->purchase_price ?? 0), 2) }}</td>
         </tr>
-        @endforeach
+        @empty
+            <tr><td colspan="9" class="text-muted">No purchase items on this day.</td></tr>
+        @endforelse
     </tbody>
 </table>
+</div>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <small class="text-muted">Showing {{ $purchases->firstItem() ?? 0 }}–{{ $purchases->lastItem() ?? 0 }} of {{ $purchases->total() }} items</small>
+    {{ $purchases->links('pagination::bootstrap-5') }}
+</div>

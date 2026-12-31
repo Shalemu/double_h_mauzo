@@ -11,9 +11,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // VIEW PURCHASE DETAILS
     document.addEventListener('click', function (e) {
-        if (e.target.classList.contains('view-date')) {
+        const dateLink = e.target.closest('.view-date');
+        const detailPageLink = e.target.closest('#purchase-details .pagination a');
+
+        if (dateLink) {
             e.preventDefault();
-            fetch(e.target.dataset.url)
+            fetch(dateLink.dataset.url)
+                .then(res => res.text())
+                .then(html => {
+                    document.getElementById('purchase-details').innerHTML = html;
+                });
+        } else if (detailPageLink) {
+            e.preventDefault();
+            fetch(detailPageLink.href)
                 .then(res => res.text())
                 .then(html => {
                     document.getElementById('purchase-details').innerHTML = html;

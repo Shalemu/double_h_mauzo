@@ -25,10 +25,14 @@ class ShopsController extends Controller
         // here — a single shop can hold tens of thousands of products, and
         // loading every row into PHP just to sum() them was crashing the
         // page. Everything below is aggregated in SQL instead.
-        $shops = Shops::sellingShops()->accessibleBy(Auth::user())
+        $shopQuery = Shops::sellingShops()->accessibleBy(Auth::user());
+        $shopOptions = (clone $shopQuery)->orderBy('name')->get(['id', 'name', 'status']);
+
+        $shops = $shopQuery
             ->with(['staff', 'expenses', 'fixedExpenses'])
             ->orderBy('name')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         // Calculate summary for each shop
         $shops->each(function ($shop) {
@@ -48,7 +52,9 @@ class ShopsController extends Controller
             $shop->total_credit = $shop->invoices()->where('payment_type', 'credit')->sum('remaining_credit');
         });
 
-        return view('pages.shops.shop', compact('shops'));
+        $activeShop = $shopOptions->firstWhere('id', (int) session('active_shop_id'));
+
+        return view('pages.shops.shop', compact('shops', 'shopOptions', 'activeShop'));
     }
 
     
@@ -186,16 +192,25 @@ class ShopsController extends Controller
         $monthEnd = Carbon::now()->endOfMonth()->endOfDay();
 
         // Product filters (capped for display; counts remain exact via SQL)
-        $finishedProducts = (clone $productsQuery)->where('quantity', 0)->limit($displayLimit)->get();
+        $finishedProducts = (clone $productsQuery)->where('quantity', 0)
+            ->orderBy('name')
+            ->paginate(10, ['*'], 'finished_page')
+            ->withQueryString();
         $runningOutProducts = (clone $productsQuery)->where('quantity', '>', 0)
             ->whereColumn('quantity', '<=', 'min_quantity')
-            ->limit($displayLimit)->get();
+            ->orderBy('name')
+            ->paginate(10, ['*'], 'running_page')
+            ->withQueryString();
         $expiringProducts = (clone $productsQuery)->whereNotNull('expire_date')
             ->whereBetween('expire_date', [$today, $today->copy()->addDays(7)])
-            ->limit($displayLimit)->get();
+            ->orderBy('expire_date')
+            ->paginate(10, ['*'], 'expiring_page')
+            ->withQueryString();
         $expiredProducts = (clone $productsQuery)->whereNotNull('expire_date')
             ->where('expire_date', '<', $today)
-            ->limit($displayLimit)->get();
+            ->orderBy('expire_date')
+            ->paginate(10, ['*'], 'expired_page')
+            ->withQueryString();
         // Note: products has no "disposed" column — this was always an
         // empty collection before too, kept as-is to match prior behavior.
         $disposedProducts = collect();
@@ -312,7 +327,7 @@ class ShopsController extends Controller
     ->orderByDesc('created_at') // use created_at instead of deleted_at
     ->get();
 
-        return view('pages.dashboard', compact(
+        return view('pages.shops.show_page', compact(
             'shop',
             'products',
             'finishedProducts',

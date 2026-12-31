@@ -530,7 +530,9 @@ class PurchasesController extends Controller
         $purchases = $shop->purchaseItems()
             ->whereHas('invoice', fn($q) => $q->whereDate('purchased_at', $date))
             ->with(['product', 'invoice.supplier'])
-            ->get();
+            ->orderByDesc('id')
+            ->paginate(10, ['*'], 'items_page')
+            ->withQueryString();
 
         // One row per invoice of the day, for View / PDF.
         $invoices = PurchaseInvoice::with('supplier')
@@ -538,7 +540,8 @@ class PurchasesController extends Controller
             ->where('shop_id', $shop->id)
             ->whereDate('purchased_at', $date)
             ->latest('purchased_at')
-            ->get();
+            ->paginate(10, ['*'], 'invoices_page')
+            ->withQueryString();
 
         return view('pages.purchases.detail', compact('purchases', 'date', 'invoices'));
     }
