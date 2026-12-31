@@ -1,20 +1,32 @@
 <script>
-document.querySelectorAll('.btn-group [data-status]').forEach(button => {
+const statusButtons = document.querySelectorAll('.btn-group [data-status]');
+const statusTables = document.querySelectorAll('.status-table[data-status]');
+const validStatuses = ['running', 'expiring', 'finished', 'expired', 'disposed'];
+const requestedStatus = new URLSearchParams(window.location.search).get('status');
+const initialStatus = validStatuses.includes(requestedStatus) ? requestedStatus : 'running';
+
+function showStatus(status) {
+    statusButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.status === status));
+    statusTables.forEach(table => table.classList.toggle('d-none', table.dataset.status !== status));
+    statusTables.forEach(table => {
+        const tableStatus = table.dataset.status;
+        table.querySelectorAll('.pagination a').forEach(link => {
+            const url = new URL(link.href, window.location.href);
+            url.searchParams.set('status', tableStatus);
+            link.href = url.toString();
+        });
+    });
+}
+
+showStatus(initialStatus);
+
+statusButtons.forEach(button => {
     button.addEventListener('click', function () {
-        let status = this.dataset.status;
-
-        // Remove active class from all buttons
-        document.querySelectorAll('.btn-group [data-status]').forEach(btn => btn.classList.remove('active'));
-        this.classList.add('active');
-
-        // Hide all status tables
-        document.querySelectorAll('.status-table').forEach(table => table.classList.add('d-none'));
-
-        // Show only the selected table
-        let activeTable = document.querySelector(`.status-table[data-status="${status}"]`);
-        if (activeTable) {
-            activeTable.classList.remove('d-none');
-        }
+        const status = this.dataset.status;
+        const url = new URL(window.location.href);
+        url.searchParams.set('status', status);
+        window.history.replaceState({}, '', url);
+        showStatus(status);
     });
 });
 

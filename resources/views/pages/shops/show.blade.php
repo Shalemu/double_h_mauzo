@@ -183,6 +183,10 @@
         </tbody>
     </table>
     </div>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+        <small class="text-muted">Showing {{ $runningOutProducts->firstItem() ?? 0 }}–{{ $runningOutProducts->lastItem() ?? 0 }} of {{ $runningOutProducts->total() }} products</small>
+        {{ $runningOutProducts->links('pagination::bootstrap-5') }}
+    </div>
 </div>
 
 
@@ -212,6 +216,10 @@
         </tbody>
                 </table>
                 </div>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                    <small class="text-muted">Showing {{ $expiringProducts->firstItem() ?? 0 }}–{{ $expiringProducts->lastItem() ?? 0 }} of {{ $expiringProducts->total() }} products</small>
+                    {{ $expiringProducts->links('pagination::bootstrap-5') }}
+                </div>
             </div>
 
             <!-- Finished -->
@@ -225,7 +233,7 @@
                                     </tr>
                     </thead>
             <tbody>
-@forelse ($products->where('quantity', 0) as $product)
+@forelse ($finishedProducts as $product)
 
     <tr>
         <td>{{ $product->name }}</td>
@@ -242,6 +250,10 @@
 
 
                 </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                    <small class="text-muted">Showing {{ $finishedProducts->firstItem() ?? 0 }}–{{ $finishedProducts->lastItem() ?? 0 }} of {{ $finishedProducts->total() }} products</small>
+                    {{ $finishedProducts->links('pagination::bootstrap-5') }}
                 </div>
             </div>
 
@@ -270,6 +282,10 @@
             @endforelse
         </tbody>
                 </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                    <small class="text-muted">Showing {{ $expiredProducts->firstItem() ?? 0 }}–{{ $expiredProducts->lastItem() ?? 0 }} of {{ $expiredProducts->total() }} products</small>
+                    {{ $expiredProducts->links('pagination::bootstrap-5') }}
                 </div>
             </div>
 

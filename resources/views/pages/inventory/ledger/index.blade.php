@@ -194,7 +194,7 @@
 
         <div class="table-responsive">
             @php
-                $cols = $product ? 5 : 6;
+                $cols = $product ? 6 : 7;
                 $perDay = $lines->getCollection()->countBy(fn ($l) => $l->moved_at->toDateString());
                 $lastDay = null;
             @endphp
@@ -204,8 +204,9 @@
                         <th style="width:80px">Time</th>
                         @unless($product)<th>Product</th>@endunless
                         <th>Movement</th>
+                        <th class="text-end" style="width:110px">Balance before</th>
                         <th class="text-end" style="width:110px">Change</th>
-                        <th class="text-end" style="width:110px">Balance</th>
+                        <th class="text-end" style="width:110px">Balance after</th>
                         <th style="width:180px">By</th>
                     </tr>
                 </thead>
@@ -217,8 +218,10 @@
                         @endphp
                         @if($carried !== null)
                             <tr class="inv-edge">
-                                <td colspan="{{ $cols - 2 }}"><i class="bi bi-flag me-2"></i>{{ $lines->onFirstPage() ? 'Opening stock on ' . $from : 'Brought forward' }}</td>
+                                <td colspan="{{ $cols - 4 }}"><i class="bi bi-flag me-2"></i>{{ $lines->onFirstPage() ? 'Opening stock on ' . $from : 'Brought forward' }}</td>
                                 <td class="text-end"><span class="inv-bal">{!! $signed($carried) !!}</span></td>
+                                <td></td>
+                                <td></td>
                                 <td></td>
                             </tr>
                         @endif
@@ -235,7 +238,7 @@
                                 </td>
                             </tr>
                         @endif
-                        @php [$tLabel, $tIcon, $tColor] = $typeOf($line->type); $c = $hex[$tColor] ?? '#64748b'; $change = $line->quantity_in - $line->quantity_out; @endphp
+                        @php [$tLabel, $tIcon, $tColor] = $typeOf($line->type); $c = $hex[$tColor] ?? '#64748b'; $change = $line->quantity_in - $line->quantity_out; $before = $line->balance_after - $line->quantity_in + $line->quantity_out; @endphp
                         <tr>
                             <td class="inv-time">{{ $line->moved_at->format('H:i') }}</td>
                             @unless($product)
@@ -266,6 +269,7 @@
                                     </div>
                                 </div>
                             </td>
+                            <td class="text-end"><span class="inv-bal">{!! $signed($before) !!}</span></td>
                             <td class="text-end"><span class="inv-qty {{ $change >= 0 ? 'in' : 'out' }}">{{ $change >= 0 ? '+' : '−' }}{{ $qty(abs($change)) }}</span></td>
                             <td class="text-end"><span class="inv-bal">{!! $signed($line->balance_after) !!}</span></td>
                             <td>
